@@ -47,6 +47,8 @@ captures/
 # Keystore files — NEVER commit these
 *.jks
 *.keystore
+# Local signing secrets read by app/build.gradle (store path, alias, passwords)
+keystore.properties
 
 # External native build folder generated in Android Studio 2.2+
 .externalNativeBuild/

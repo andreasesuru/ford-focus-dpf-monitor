@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.example.fordfocusdpfscan.car.NotificationHelper
 import com.example.fordfocusdpfscan.data.DpfRepository
 import com.example.fordfocusdpfscan.data.RegenHistoryRepository
+import com.example.fordfocusdpfscan.ui.SystemBarInsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,6 +28,10 @@ class FocusApp : Application() {
         // Force dark mode regardless of system setting — the app uses a custom
         // dark-blue theme that must not be inverted by the DayNight mechanism.
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+
+        // targetSdk 36: Android 16 forces edge-to-edge. Keep every screen clear of the
+        // status / navigation bars and the keyboard (see SystemBarInsets).
+        SystemBarInsets.install(this)
 
         // Initialise the data repository with the application context
         // so it can access SharedPreferences for last-regen / last-service km

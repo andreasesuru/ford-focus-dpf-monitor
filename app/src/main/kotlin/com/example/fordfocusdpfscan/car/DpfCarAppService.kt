@@ -5,6 +5,7 @@ import androidx.car.app.AppInfo
 import androidx.car.app.CarAppService
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.car.app.versioning.CarAppApiLevels
 import com.example.fordfocusdpfscan.BuildConfig
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -27,7 +28,10 @@ import com.example.fordfocusdpfscan.BuildConfig
 //
 //   AppInfo(minCarAppApiLevel, latestCarAppApiLevel, libraryDisplayVersion)
 //     • min    = 2  → matches <meta-data android:value="@integer/min_car_api_level">
-//     • latest = 4  → conservative cap (Car App Library 1.4.0)
+//     • latest = CarAppApiLevels.getLatest() → the library's real maximum (8 on
+//                1.7.0). It used to be hard-coded to 4, which capped the host
+//                negotiation at API 4 and would hide TabTemplate (6) and the grid
+//                FAB (7) used by DashboardScreen.
 //     • version     → BuildConfig.VERSION_NAME (visible in AA host logs)
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -52,14 +56,15 @@ class DpfCarAppService : CarAppService() {
     // ─────────────────────────────────────────────────────────────────────────
     private fun injectAppInfo() {
         try {
-            // Build AppInfo(minLevel=2, latestLevel=4, displayVersion)
+            // Build AppInfo(minLevel=2, latestLevel=library max, displayVersion)
+            val latest = CarAppApiLevels.getLatest()
             val ctor = AppInfo::class.java.getDeclaredConstructor(
                 Int::class.javaPrimitiveType!!,
                 Int::class.javaPrimitiveType!!,
                 String::class.java
             )
             ctor.isAccessible = true
-            val appInfo = ctor.newInstance(2, 4, BuildConfig.VERSION_NAME) as AppInfo
+            val appInfo = ctor.newInstance(2, latest, BuildConfig.VERSION_NAME) as AppInfo
 
             // Walk the CarAppService class hierarchy searching for the AppInfo
             // cache field, then set it so getAppInfo() returns our value without
@@ -72,7 +77,7 @@ class DpfCarAppService : CarAppService() {
                         field.isAccessible = true
                         field.set(this, appInfo)
                         Log.d(TAG, "AppInfo injected into '${field.name}' " +
-                                "(min=2, latest=4, v=${BuildConfig.VERSION_NAME})")
+                                "(min=2, latest=$latest, v=${BuildConfig.VERSION_NAME})")
                         injected = true
                         break
                     }

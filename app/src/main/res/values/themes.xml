@@ -35,9 +35,9 @@
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:windowLightStatusBar">false</item>
 
-        <!-- Android 15 (API 35) forces edge-to-edge, which makes the app draw
-             behind the status bar. We opt out since the app manages its own
-             header layout and does not need edge-to-edge behaviour. -->
+        <!-- Android 15 (API 35) forces edge-to-edge; this opt-out still works there.
+             On Android 16 with targetSdk 36 the system IGNORES it: there the
+             content is kept clear of the bars by ui/SystemBarInsets.kt. -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>

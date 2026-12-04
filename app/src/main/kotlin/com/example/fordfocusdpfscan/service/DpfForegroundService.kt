@@ -1,9 +1,14 @@
 package com.example.fordfocusdpfscan.service
 
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.IBinder
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.example.fordfocusdpfscan.ble.BleManager
@@ -53,6 +58,23 @@ class DpfForegroundService : LifecycleService() {
 
     /** The BLE manager instance — created once per service lifetime. */
     val bleManager: BleManager by lazy { BleManager(applicationContext) }
+
+    /**
+     * Bluetooth adapter ON/OFF watcher. OFF → the link is dropped cleanly and the
+     * status reads "Bluetooth spento"; ON → the supervisor retries immediately
+     * instead of waiting out its back-off (fixes "BT off/on and nothing happens").
+     */
+    private val btStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_TURNING_OFF,
+                BluetoothAdapter.STATE_OFF -> bleManager.onBluetoothAdapterStateChanged(false)
+                BluetoothAdapter.STATE_ON  -> bleManager.onBluetoothAdapterStateChanged(true)
+            }
+        }
+    }
+    private var btStateReceiverRegistered = false
 
     /** Regen history repository — owns the Room DB and the HTML export. */
     private val historyRepo: RegenHistoryRepository by lazy {
@@ -133,28 +155,49 @@ class DpfForegroundService : LifecycleService() {
 
         // Observe BLE connection state to update the persistent notification
         observeConnectionState()
+
+        // React to the Bluetooth adapter being switched off / on
+        try {
+            ContextCompat.registerReceiver(
+                this, btStateReceiver,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            btStateReceiverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not register BT state receiver: ${e.message}")
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            ACTION_CONNECT    -> bleManager.connect()
+            // ACTION_CONNECT (also sent by the Android Auto session) = "use the saved
+            // dongle" — never a blind BLE scan for whatever device has a name.
+            ACTION_CONNECT    -> bleManager.connectToSaved()
             ACTION_CONNECT_ADDRESS -> {
                 val address = intent.getStringExtra(EXTRA_DEVICE_ADDRESS)
                 if (address != null) bleManager.connectByAddress(address)
-                else bleManager.connect()
+                else bleManager.connectToSaved()
             }
             ACTION_DISCONNECT -> {
                 bleManager.disconnect()
                 stopSelf()
             }
             ACTION_RECONNECT  -> bleManager.reconnect()
+            // null intent (START_STICKY restart after the OS killed the process) or any
+            // unknown action: resume monitoring with the saved dongle.
+            else              -> bleManager.connectToSaved()
         }
         return START_STICKY  // Restart the service if killed by the OS
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (btStateReceiverRegistered) {
+            try { unregisterReceiver(btStateReceiver) } catch (_: Exception) {}
+            btStateReceiverRegistered = false
+        }
         bleManager.disconnect()
         BleManagerHolder.instance = null
         DpfRepository.onRegenStatusChanged  = null

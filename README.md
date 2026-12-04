@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versione-4.20-blue"/>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-green"/>
+  <img src="https://img.shields.io/badge/versione-4.21-blue"/>
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20·%20target%2016-green"/>
   <img src="https://img.shields.io/badge/Kotlin-2.x-purple"/>
   <img src="https://img.shields.io/badge/Android%20Auto-✓-orange"/>
 </p>
@@ -89,11 +89,13 @@
 - Notifica timer cooldown turbo post-regen
 
 ### 🚗 Android Auto / Sync 3
-- Dashboard con 3 righe: **Filtro DPF**, **Rigenerazione**, **Info Motore**
-- Riga **Info Motore**: EGT ingresso · EGT uscita · temperatura motore
-- Valori colorati (verde/giallo/rosso) in base alle soglie
-- CarToast su ogni transizione di stato regen
-- Tasto **Ricollega** per riconnettere il dongle senza toccare il telefono
+- Dashboard a due schede (Car App Library 1.7.0, Car API ≥ 6), si apre su **Auto**:
+  - **Auto**: immagine della Focus Mk3.5 con la linea del suolo nel colore dello stato regen, righe **Rigenerazione**, **Filtro DPF** (Soot · Load), **Temperature** (EGT in · EGT out · Motore), **Connessione**
+  - **Valori**: 6 indicatori ad anello (Soot, Load, Rigenerazione, EGT ingresso, ΔP filtro, Refrigerante)
+- Refrigerante: sotto 70 °C blu, 70–80 arancione, 80–100 verde, sopra 100 rosso
+- CarToast su ogni transizione di stato regen, tasto **Ricollega** per riconnettere il dongle
+- Host Android Auto più vecchi (Car API < 6): resta la dashboard classica a 3 righe
+- Build debug senza dongle: dati simulati per il test sul Desktop Head Unit
 
 ---
 
@@ -107,7 +109,7 @@
 | Database | Room (SQLite) — v3 |
 | Architettura | StateFlow + LifecycleService |
 | UI | View Binding — RecyclerView, MPAndroidChart |
-| Auto | Android Car App Library 1.4 (categoria IOT) |
+| Auto | Android Car App Library 1.7 (categoria IOT) |
 | Notifiche | NotificationCompat — 4 canali |
 
 ---

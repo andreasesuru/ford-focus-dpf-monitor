@@ -4,22 +4,55 @@ plugins {
     id 'kotlin-kapt'
 }
 
+// ── Release signing (upload key) ──────────────────────────────────────────────
+// Read from <project root>/keystore.properties, which is git-ignored and never
+// committed: storeFile, storePassword, keyAlias, keyPassword. Without the file
+// (or with empty passwords) the release build is simply left unsigned.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def hasReleaseSigning = keystoreProps['storeFile'] && keystoreProps['storePassword'] &&
+                        keystoreProps['keyAlias'] && keystoreProps['keyPassword']
+
 android {
     namespace 'com.example.fordfocusdpfscan'
-    compileSdk 35
+    compileSdk 36                   // Android 16
 
     defaultConfig {
         applicationId "com.andreasesuru.focusdpfmonitor"
         minSdk 26                   // Android 8.0 — required by Car App Library
-        targetSdk 35
-        versionCode 54
-        versionName "4.20"
+        targetSdk 36                // required by Google Play for updates since 31 Aug 2026
+        versionCode 55
+        versionName "4.21"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Android Auto dashboard: simulated data when no dongle is connected.
+        // OFF in release; ON in debug for testing on the Desktop Head Unit (DHU).
+        buildConfigField "boolean", "AA_DEMO_DATA", "false"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            buildConfigField "boolean", "AA_DEMO_DATA", "true"
+        }
         release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -42,7 +75,8 @@ android {
 
 dependencies {
     // ── Android Auto / Car App Library ───────────────────────────────────────
-    implementation 'androidx.car.app:app:1.4.0'
+    // 1.7.0 = latest stable (Car API 8): TabTemplate (API 6), grid FAB (API 7).
+    implementation 'androidx.car.app:app:1.7.0'
 
     // ── Kotlin Coroutines (BLE polling + StateFlow) ───────────────────────────
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
