@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v6 line icon (generated from the approved prototype). White strokes: tint at runtime. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4.7,7.5h9.6a2.2,2.2 0 0,1 2.2,2.2v5.1a2.2,2.2 0 0,1 -2.2,2.2h-9.6a2.2,2.2 0 0,1 -2.2,-2.2v-5.1a2.2,2.2 0 0,1 2.2,-2.2z"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M16.5,12.2h5"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M5.8,4.8c0,-1 1.5,-1 1.5,-2M9.4,4.8c0,-1 1.5,-1 1.5,-2M13,4.8c0,-1 1.5,-1 1.5,-2"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M5.4,11a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M8.6,14a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0z" android:fillColor="#FFFFFFFF"/>
+    <path android:pathData="M11.8,11a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0z" android:fillColor="#FFFFFFFF"/>
+</vector>

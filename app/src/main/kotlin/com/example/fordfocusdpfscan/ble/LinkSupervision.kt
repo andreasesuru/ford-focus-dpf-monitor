@@ -215,9 +215,9 @@ data class ConnectionStatus(
         val dev = deviceName?.takeIf { it.isNotBlank() }
         return when (phase) {
             LinkPhase.IDLE          -> "Non connesso"
-            LinkPhase.BT_OFF        -> "Bluetooth spento — attivalo per ricollegarti"
+            LinkPhase.BT_OFF        -> "Bluetooth spento, attivalo per ricollegarti"
             LinkPhase.NO_PERMISSION -> "Permesso Bluetooth mancante"
-            LinkPhase.NOT_BONDED    -> "Dongle non associato — associalo da Impostazioni › Bluetooth"
+            LinkPhase.NOT_BONDED    -> "Dongle non associato, associalo da Impostazioni › Bluetooth"
             LinkPhase.SCANNING      -> "Ricerca dongle…" + attemptSuffix()
             LinkPhase.CONNECTING    -> "Connessione a ${dev ?: "dongle"}…" + attemptSuffix()
             LinkPhase.HANDSHAKE     -> "Avvio ELM327…"

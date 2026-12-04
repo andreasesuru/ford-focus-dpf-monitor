@@ -14,7 +14,6 @@ import com.example.fordfocusdpfscan.R
 import com.example.fordfocusdpfscan.data.DpfRepository
 import com.example.fordfocusdpfscan.data.MaintenanceRepository
 import com.example.fordfocusdpfscan.data.db.MaintenanceReminder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -57,8 +56,8 @@ class MaintenanceActivity : BaseTabActivity() {
         // Observe reminders — update list whenever DB changes or odometer changes
         observeReminders()
 
-        // FAB
-        findViewById<FloatingActionButton>(R.id.fabAdd).setOnClickListener {
+        // "Aggiungi" button in the section header
+        findViewById<View>(R.id.fabAdd).setOnClickListener {
             showAddDialog()
         }
     }
@@ -71,6 +70,7 @@ class MaintenanceActivity : BaseTabActivity() {
         lifecycleScope.launch {
             // Observe both the reminder list AND the odometer concurrently.
             // We combine them manually to avoid needing a ViewModel + combine().
+            // DpfRepository seeds odometerKm with the last valid reading, so it is set offline too.
             var latestOdometer = DpfRepository.dpfData.value.odometerKm
             var latestReminders = emptyList<MaintenanceReminder>()
 
@@ -148,7 +148,7 @@ class MaintenanceActivity : BaseTabActivity() {
                 etLastDone.requestFocus()
                 Toast.makeText(
                     this,
-                    "Dongle non connesso — inserisci i km manualmente",
+                    "Dongle non connesso, inserisci i km a mano",
                     Toast.LENGTH_SHORT
                 ).show()
             }

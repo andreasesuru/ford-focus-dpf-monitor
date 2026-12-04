@@ -1,37 +1,46 @@
 package com.example.fordfocusdpfscan.ui
 
 import android.content.Intent
-import android.net.Uri
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.LayoutInflater
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.example.fordfocusdpfscan.R
+import com.example.fordfocusdpfscan.car.Tone
 import com.example.fordfocusdpfscan.data.RegenHistoryRepository
 import com.example.fordfocusdpfscan.data.db.RegenSession
-import com.github.mikephil.charting.charts.BarChart
-import com.github.mikephil.charting.components.XAxis
-import com.github.mikephil.charting.data.BarData
-import com.github.mikephil.charting.data.BarDataSet
-import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import com.example.fordfocusdpfscan.ui.v6.BeforeAfterChartView
+import com.example.fordfocusdpfscan.ui.v6.SessionChartView
+import com.example.fordfocusdpfscan.ui.v6.Ui
+import com.example.fordfocusdpfscan.ui.v6.V6
+import com.example.fordfocusdpfscan.ui.v6.V6Type
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
+import kotlin.math.exp
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// HistoryActivity.kt — "📋 Storico" tab.
+// HistoryActivity.kt — v6 "Storico" tab.
 //
-// Displays all recorded DPF regeneration sessions in a RecyclerView.
-// Export button generates an HTML mechanic report and opens the share sheet.
+//   Stats            total, completed, average duration, average soot reduction
+//   Export           HTML report for the mechanic (share sheet)
+//   Before / after   soot before and after the last 5 regenerations
+//   DPF health       average km between regenerations (Buona / Corta / Frequente)
+//   Sessions         one row per regeneration with its soot + EGT curve
+//
+// While the database is empty, sample sessions are shown and labelled as such.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class HistoryActivity : BaseTabActivity() {
@@ -39,30 +48,28 @@ class HistoryActivity : BaseTabActivity() {
     override val tabIndex = 2
 
     private lateinit var historyRepo: RegenHistoryRepository
-    private lateinit var adapter: SessionAdapter
+    private lateinit var statValues: List<TextView>
+    private lateinit var chart: BeforeAfterChartView
+    private lateinit var list: LinearLayout
+    private val dateFmt = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.ITALY)
 
-    // ── Mock sessions shown when DB is empty ──────────────────────────────────
+    private companion object {
+        const val MAX_ROWS = 30
+    }
+
+    // ── Sample sessions shown while the DB is empty (newest first, like the DAO) ──
     private val mockSessions: List<RegenSession> by lazy {
         val now = System.currentTimeMillis()
         val day = 86_400_000L
         listOf(
             RegenSession(
-                id = -1, startTimestamp = now - 90 * day, endTimestamp = now - 90 * day + 28 * 60_000,
-                preOdometerKm = 151_340, preSootPct = 72f, preLoadPct = 68f,
-                preDeltaPKpa = 12.4f, preEgtC = 198f, preCoolantC = 88f,
-                peakEgtC = 683f, peakDeltaPKpa = 18.2f,
-                postSootPct = 18f, postLoadPct = 14f, postOdometerKm = 151_358,
-                postEgtC = 312f, postCoolantC = 91f,
-                durationMinutes = 28, regenType = "ACTIVE", result = "COMPLETED"
-            ),
-            RegenSession(
-                id = -2, startTimestamp = now - 55 * day, endTimestamp = now - 55 * day + 24 * 60_000,
-                preOdometerKm = 152_108, preSootPct = 65f, preLoadPct = 61f,
-                preDeltaPKpa = 10.8f, preEgtC = 211f, preCoolantC = 87f,
-                peakEgtC = 671f, peakDeltaPKpa = 16.5f,
-                postSootPct = 12f, postLoadPct = 9f, postOdometerKm = 152_127,
-                postEgtC = 298f, postCoolantC = 90f,
-                durationMinutes = 24, regenType = "ACTIVE", result = "COMPLETED"
+                id = -4, startTimestamp = now - 14 * day, endTimestamp = now - 14 * day + 21 * 60_000,
+                preOdometerKm = 154_020, preSootPct = 68f, preLoadPct = 66f,
+                preDeltaPKpa = 13.6f, preEgtC = 203f, preCoolantC = 90f,
+                peakEgtC = 652f, peakDeltaPKpa = 19.1f,
+                postSootPct = 17f, postLoadPct = 13f, postOdometerKm = 154_046,
+                postEgtC = 321f, postCoolantC = 92f,
+                durationMinutes = 21, regenType = "ACTIVE", result = "COMPLETED"
             ),
             RegenSession(
                 id = -3, startTimestamp = now - 28 * day, endTimestamp = now - 28 * day + 9 * 60_000,
@@ -74,13 +81,22 @@ class HistoryActivity : BaseTabActivity() {
                 durationMinutes = 9, regenType = "WARNING", result = "INTERRUPTED"
             ),
             RegenSession(
-                id = -4, startTimestamp = now - 14 * day, endTimestamp = now - 14 * day + 31 * 60_000,
-                preOdometerKm = 153_512, preSootPct = 71f, preLoadPct = 67f,
-                preDeltaPKpa = 13.6f, preEgtC = 203f, preCoolantC = 89f,
-                peakEgtC = 689f, peakDeltaPKpa = 19.1f,
-                postSootPct = 15f, postLoadPct = 11f, postOdometerKm = 153_538,
-                postEgtC = 321f, postCoolantC = 92f,
-                durationMinutes = 31, regenType = "ACTIVE", result = "COMPLETED"
+                id = -2, startTimestamp = now - 55 * day, endTimestamp = now - 55 * day + 26 * 60_000,
+                preOdometerKm = 152_108, preSootPct = 72f, preLoadPct = 69f,
+                preDeltaPKpa = 10.8f, preEgtC = 211f, preCoolantC = 88f,
+                peakEgtC = 683f, peakDeltaPKpa = 16.5f,
+                postSootPct = 18f, postLoadPct = 14f, postOdometerKm = 152_127,
+                postEgtC = 298f, postCoolantC = 90f,
+                durationMinutes = 26, regenType = "ACTIVE", result = "COMPLETED"
+            ),
+            RegenSession(
+                id = -1, startTimestamp = now - 90 * day, endTimestamp = now - 90 * day + 24 * 60_000,
+                preOdometerKm = 151_340, preSootPct = 65f, preLoadPct = 61f,
+                preDeltaPKpa = 12.4f, preEgtC = 198f, preCoolantC = 87f,
+                peakEgtC = 671f, peakDeltaPKpa = 18.2f,
+                postSootPct = 12f, postLoadPct = 9f, postOdometerKm = 151_358,
+                postEgtC = 312f, postCoolantC = 91f,
+                durationMinutes = 24, regenType = "ACTIVE", result = "COMPLETED"
             )
         )
     }
@@ -90,152 +106,247 @@ class HistoryActivity : BaseTabActivity() {
         setContentView(R.layout.activity_history)
 
         historyRepo = RegenHistoryRepository(this)
+        chart = findViewById(R.id.chartBeforeAfter)
+        list = findViewById(R.id.sessionsList)
+        statValues = buildStats(findViewById(R.id.layoutStats))
+        buildLegend(findViewById(R.id.legend))
+        findViewById<View>(R.id.btnExport).setOnClickListener { exportReport() }
 
-        // ── RecyclerView ─────────────────────────────────────────────────────
-        val recycler = findViewById<RecyclerView>(R.id.rvSessions)
-        adapter = SessionAdapter()
-        recycler.layoutManager = LinearLayoutManager(this)
-        recycler.adapter = adapter
-
-        // ── Observe sessions ──────────────────────────────────────────────────
         lifecycleScope.launch {
             historyRepo.sessions.collectLatest { sessions ->
-                val mockBanner = findViewById<View>(R.id.tvMockBanner)
-                val emptyView  = findViewById<View>(R.id.viewEmptyState)
-                val statsGroup = findViewById<View>(R.id.layoutStats)
+                val mock = sessions.isEmpty()
+                val shown = if (mock) mockSessions else sessions
+                findViewById<View>(R.id.tvMockBanner).visibility = if (mock) View.VISIBLE else View.GONE
+                findViewById<TextView>(R.id.tvSessionsSub).text =
+                    if (mock) "dati di esempio" else if (sessions.size == 1) "1 registrata" else "${sessions.size} registrate"
+                updateStats(shown)
+                updateChart(shown)
+                updateHealth(shown)
+                renderSessions(shown, mock)
+            }
+        }
+    }
 
-                if (sessions.isEmpty()) {
-                    // Show mock data so the layout is always visible
-                    mockBanner.visibility = View.VISIBLE
-                    emptyView.visibility  = View.GONE
-                    statsGroup.visibility = View.VISIBLE
-                    adapter.submitList(mockSessions)
-                    updateStats(mockSessions)
-                    updateSootChart(mockSessions)
-                } else {
-                    // Real data — hide mock banner
-                    mockBanner.visibility = View.GONE
-                    emptyView.visibility  = View.GONE
-                    statsGroup.visibility = View.VISIBLE
-                    adapter.submitList(sessions)
-                    updateStats(sessions)
-                    updateSootChart(sessions)
+    // ═════════════════════════════════════════════════════════════════════════
+    // Stats + legend
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private fun buildStats(row: LinearLayout): List<TextView> {
+        val labels = listOf("Totali", "Complete", "Durata", "Soot medio")
+        return labels.mapIndexed { i, l ->
+            if (i > 0) row.addView(View(this).apply { setBackgroundColor(V6.LINE) },
+                LinearLayout.LayoutParams(V6.dpi(this, 1f), LinearLayout.LayoutParams.MATCH_PARENT))
+            val value = Ui.text(this, "--", 20f, V6.TX, V6Type.light).apply {
+                gravity = Gravity.CENTER; fontFeatureSettings = "tnum"; maxLines = 1
+            }
+            row.addView(Ui.vertical(this).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(V6.dpi(context, 4f), V6.dpi(context, 12f), V6.dpi(context, 4f), V6.dpi(context, 12f))
+                addView(value, Ui.lp())
+                addView(Ui.cap(context, l).apply { textSize = 10f; letterSpacing = 0.08f; gravity = Gravity.CENTER },
+                    Ui.lp().apply { topMargin = V6.dpi(context, 5f) })
+            }, Ui.lp(0, Ui.WRAP, 1f))
+            value
+        }
+    }
+
+    private fun buildLegend(row: LinearLayout) {
+        listOf("Prima" to V6.BAD, "Dopo" to V6.OK).forEachIndexed { i, (label, color) ->
+            row.addView(View(this).apply {
+                background = GradientDrawable().apply { cornerRadius = V6.dp(context, 2f); setColor(color) }
+            }, LinearLayout.LayoutParams(V6.dpi(this, 9f), V6.dpi(this, 9f)).apply {
+                if (i > 0) marginStart = V6.dpi(this@HistoryActivity, 16f)
+            })
+            row.addView(Ui.text(this, label, 11.5f, V6.TX2), Ui.lp(Ui.WRAP).apply { marginStart = V6.dpi(this@HistoryActivity, 6f) })
+        }
+    }
+
+    private fun small(value: String, unit: String): CharSequence {
+        val s = SpannableStringBuilder(value)
+        if (value != "--") {
+            val start = s.length
+            s.append(" ").append(unit)
+            s.setSpan(RelativeSizeSpan(0.55f), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(ForegroundColorSpan(V6.TX3), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return s
+    }
+
+    private fun updateStats(sessions: List<RegenSession>) {
+        val completed = sessions.count { it.result == "COMPLETED" || it.result == "ENDED_NATURAL" }
+        val durations = sessions.mapNotNull { it.durationMinutes }
+        val reductions = sessions.filter { it.preSootPct > 0f && it.postSootPct != null }
+            .map { (it.preSootPct - it.postSootPct!!) / it.preSootPct * 100f }
+        statValues[0].text = sessions.size.toString()
+        statValues[1].text = completed.toString()
+        statValues[2].text = if (durations.isEmpty()) "--" else small(durations.average().toInt().toString(), "min")
+        statValues[3].text = if (reductions.isEmpty()) "--" else small("−${V6.num(reductions.average().toFloat())}", "%")
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Before / after chart + health
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private fun updateChart(sessions: List<RegenSession>) {
+        val total = sessions.size
+        val bars = sessions.mapIndexedNotNull { i, s ->
+            val post = s.postSootPct
+            if (s.preSootPct < 0f || post == null) null
+            else BeforeAfterChartView.Bar("#${total - i}", s.preSootPct, post)
+        }.take(5).reversed()                       // newest 5, oldest on the left
+        findViewById<View>(R.id.cardSootChart).visibility = if (bars.isEmpty()) View.GONE else View.VISIBLE
+        chart.set(bars)
+    }
+
+    private fun updateHealth(sessions: List<RegenSession>) {
+        // Newest first: the gap between adjacent odometer readings is the distance
+        // driven between two regens. A shrinking gap means it regenerates more often.
+        val odos = sessions.mapNotNull { it.preOdometerKm.takeIf { km -> km >= 0 } }
+        val intervals = odos.zipWithNext { newer, older -> newer - older }.filter { it in 1..5000 }
+        val tvValue = findViewById<TextView>(R.id.tvRegenInterval)
+        val tag = findViewById<TextView>(R.id.tvHealthTag)
+        if (intervals.isEmpty()) {
+            tvValue.text = "--"
+            tag.text = "servono 2 regen"
+            styleTag(tag, Tone.MUTED)
+            return
+        }
+        val avg = intervals.average().toLong()
+        val v = SpannableStringBuilder(V6.num(avg))
+        val start = v.length
+        v.append(" km")
+        v.setSpan(RelativeSizeSpan(0.5f), start, v.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        v.setSpan(ForegroundColorSpan(V6.TX3), start, v.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        tvValue.text = v
+        val (label, tone) = when {
+            avg >= 400 -> "Buona" to Tone.OK
+            avg >= 250 -> "Corta" to Tone.WARN
+            else -> "Frequente" to Tone.BAD
+        }
+        tag.text = label
+        styleTag(tag, tone)
+    }
+
+    private fun styleTag(tag: TextView, tone: Tone) {
+        tag.setTextColor(if (tone == Tone.MUTED) V6.TX3 else V6.color(tone))
+        tag.background = GradientDrawable().apply {
+            cornerRadius = V6.dp(this@HistoryActivity, 4f)
+            setColor(if (tone == Tone.MUTED) V6.LINE else V6.tint(tone))
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Sessions
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private fun renderSessions(sessions: List<RegenSession>, mock: Boolean) {
+        list.removeAllViews()
+        val total = sessions.size
+        sessions.take(MAX_ROWS).forEachIndexed { i, s ->
+            if (i > 0) list.addView(Ui.hLine(this))
+            list.addView(sessionRow(s, total - i, mock))
+        }
+        if (total > MAX_ROWS) {
+            list.addView(Ui.hLine(this))
+            list.addView(Ui.text(this, "Le ${total - MAX_ROWS} sessioni più vecchie sono nel report esportato", 12f, V6.TX3).apply {
+                gravity = Gravity.CENTER
+                setPadding(V6.dpi(context, 14f), V6.dpi(context, 12f), V6.dpi(context, 14f), V6.dpi(context, 12f))
+            })
+        }
+    }
+
+    private fun sessionRow(s: RegenSession, n: Int, mock: Boolean): View {
+        val ctx = this
+        val root = Ui.vertical(ctx).apply {
+            setPadding(V6.dpi(ctx, 14f), V6.dpi(ctx, 12f), V6.dpi(ctx, 14f), V6.dpi(ctx, 12f))
+        }
+        val (resultText, resultColor) = when (s.result) {
+            "COMPLETED" -> "Completata" to V6.OK
+            "ENDED_NATURAL" -> "Terminata" to V6.OK
+            "INTERRUPTED" -> "Interrotta" to V6.WARN
+            "IN_PROGRESS" -> "In corso" to V6.BLUE
+            else -> s.result to V6.TX3
+        }
+        root.addView(Ui.horizontal(ctx, Gravity.CENTER_VERTICAL).apply {
+            addView(Ui.text(ctx, "#$n · ${dateFmt.format(Date(s.startTimestamp))}", 14.5f, V6.TX, V6Type.medium).apply { maxLines = 1 },
+                Ui.lp(0, Ui.WRAP, 1f))
+            addView(Ui.text(ctx, resultText.uppercase(), 11f, resultColor, V6Type.medium).apply { letterSpacing = 0.08f })
+        })
+        val odo = if (s.preOdometerKm >= 0) "${V6.num(s.preOdometerKm)} km" else "km --"
+        val dur = s.durationMinutes?.let { "$it min" } ?: "durata --"
+        root.addView(Ui.text(ctx, "$odo · $dur · rilevata dalla temperatura", 12f, V6.TX2),
+            Ui.lp().apply { topMargin = V6.dpi(ctx, 4f) })
+
+        val sessionChart = SessionChartView(ctx).apply { visibility = View.GONE }
+        root.addView(sessionChart, Ui.lp().apply { topMargin = V6.dpi(ctx, 8f) })
+        val minutes = (s.durationMinutes ?: 0).coerceAtLeast(1)
+        if (mock) {
+            showSynthetic(sessionChart, s, minutes)
+        } else {
+            lifecycleScope.launch {
+                val pts = try { historyRepo.dataPoints(s.id) } catch (_: Exception) { emptyList() }
+                if (pts.size >= 2) {
+                    val t0 = pts.first().elapsedSeconds.toFloat()
+                    val span = (pts.last().elapsedSeconds - pts.first().elapsedSeconds).toFloat().coerceAtLeast(1f)
+                    sessionChart.set(
+                        FloatArray(pts.size) { (pts[it].elapsedSeconds - t0) / span },
+                        FloatArray(pts.size) { pts[it].sootPct },
+                        FloatArray(pts.size) { pts[it].egtC },
+                        ((span / 60f).toInt()).coerceAtLeast(1))
+                    sessionChart.visibility = View.VISIBLE
                 }
             }
         }
 
-        // Tab bar highlighting + click listeners handled centrally by BaseTabActivity.
-
-        // ── Export button ─────────────────────────────────────────────────────
-        findViewById<View>(R.id.btnExport).setOnClickListener {
-            exportReport()
+        val sootTxt = when {
+            s.preSootPct < 0f -> "--"
+            s.postSootPct != null -> "${V6.num(s.preSootPct)} → ${V6.num(s.postSootPct)} %"
+            else -> "${V6.num(s.preSootPct)} % → --"
         }
+        val footer = Ui.horizontal(ctx, Gravity.TOP)
+        listOf(
+            Triple("Soot", sootTxt, 1.2f),
+            Triple("EGT picco", if (s.peakEgtC > 0f) "${V6.num(s.peakEgtC)} °C" else "--", 1f),
+            Triple("Coolant", if (s.preCoolantC >= 0f) "${V6.num(s.preCoolantC)} °C" else "--", 1f)
+        ).forEachIndexed { i, (cap, value, w) ->
+            footer.addView(Ui.vertical(ctx).apply {
+                addView(Ui.cap(ctx, cap).apply { textSize = 10f; letterSpacing = 0.08f })
+                addView(Ui.text(ctx, value, 14f, V6.TX, V6Type.medium).apply { fontFeatureSettings = "tnum"; maxLines = 1 },
+                    Ui.lp().apply { topMargin = V6.dpi(ctx, 3f) })
+            }, Ui.lp(0, Ui.WRAP, w).apply { if (i > 0) marginStart = V6.dpi(ctx, 8f) })
+        }
+        root.addView(footer, Ui.lp().apply { topMargin = V6.dpi(ctx, 9f) })
+
+        if (s.result == "INTERRUPTED") {
+            root.addView(Ui.text(ctx,
+                "Interrotta: il soot non è sceso. Alla prossima, se puoi, guida 15–20 minuti a velocità costante.",
+                12f, V6.WARN).apply { setLineSpacing(0f, 1.2f) },
+                Ui.lp().apply { topMargin = V6.dpi(ctx, 8f) })
+        }
+        return root
     }
 
-    // ═════════════════════════════════════════════════════════════════════════
-    // Stats bar
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun updateStats(sessions: List<RegenSession>) {
-        val completed  = sessions.count { it.result == "COMPLETED" }
-        val avgDur     = sessions.filter { it.durationMinutes != null }
-            .map { it.durationMinutes!! }.average()
-            .let { if (it.isNaN()) 0 else it.toInt() }
-        val avgSoot    = sessions
-            .filter { it.preSootPct >= 0 && it.postSootPct != null }
-            .map { it.preSootPct - it.postSootPct!! }.average()
-            .let { if (it.isNaN()) 0.0 else it }
-
-        findViewById<TextView>(R.id.tvTotalRegens).text   = sessions.size.toString()
-        findViewById<TextView>(R.id.tvCompleted).text     = completed.toString()
-        findViewById<TextView>(R.id.tvAvgDuration).text   = "${avgDur} min"
-        findViewById<TextView>(R.id.tvAvgSootReduction).text = "−${"%.1f".format(avgSoot)}%"
-
-        // ── DPF health: average distance between consecutive regens ──────────
-        // Sessions are newest-first; the gap between adjacent odometer readings
-        // is the distance the car covered between two regens. A shrinking gap
-        // means the DPF is regenerating more often (possible clogging / oil issue).
-        val odos = sessions.mapNotNull { it.preOdometerKm.takeIf { km -> km >= 0 } }
-        val intervals = odos.zipWithNext { newer, older -> newer - older }.filter { it in 1..5000 }
-        val tvInterval = findViewById<TextView>(R.id.tvRegenInterval)
-        if (intervals.isNotEmpty()) {
-            val avg = intervals.average().toInt()
-            val hint = when {
-                avg >= 400 -> "🟢 DPF in salute"
-                avg >= 250 -> "🟡 intervallo un po' corto"
-                else       -> "🔴 rigenera troppo spesso — verifica DPF/olio"
-            }
-            tvInterval.text = "🔧 Rigenerazione in media ogni ~%,d km  ·  %s".format(avg, hint)
-            tvInterval.visibility = View.VISIBLE
-        } else {
-            tvInterval.visibility = View.GONE
+    /** Plausible curve for the sample sessions (same shape as the prototype). */
+    private fun showSynthetic(view: SessionChartView, s: RegenSession, minutes: Int) {
+        val n = 28
+        var seed = (s.id * -9301L + 49297L) % 233280L
+        fun rnd(): Float { seed = (seed * 9301L + 49297L) % 233280L; return seed / 233280f }
+        val a = s.preSootPct
+        val b = s.postSootPct ?: (a * 0.92f)
+        val peak = s.peakEgtC
+        val t = FloatArray(n) { it / (n - 1f) }
+        val soot = FloatArray(n) { i ->
+            val x = t[i]
+            a - (a - b) * (1f - exp(-3.2f * x)) / (1f - exp(-3.2f)) + (rnd() - 0.5f) * 1.4f
         }
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // Soot BarChart — prima / dopo regen (last 8 sessions with data)
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun updateSootChart(sessions: List<RegenSession>) {
-        val card  = findViewById<View>(R.id.cardSootChart)
-        val chart = findViewById<BarChart>(R.id.chartSootHistory)
-
-        // Only show sessions where we have both pre and post soot data
-        val withData = sessions
-            .filter { it.preSootPct >= 0 && it.postSootPct != null }
-            .takeLast(8)
-
-        if (withData.isEmpty()) { card.visibility = View.GONE; return }
-        card.visibility = View.VISIBLE
-
-        val labels    = withData.mapIndexed { i, _ -> "#${sessions.size - withData.size + i + 1}" }
-        val preGroup  = withData.mapIndexed { i, s -> BarEntry(i.toFloat(), s.preSootPct) }
-        val postGroup = withData.mapIndexed { i, s -> BarEntry(i.toFloat(), s.postSootPct!!) }
-
-        val preSet = BarDataSet(preGroup, "Prima").apply {
-            color = 0xFFFF3B30.toInt()
-            setDrawValues(false)
+        val egt = FloatArray(n) { i ->
+            val x = t[i]
+            val ramp = minOf(1f, x / 0.18f)
+            val fall = if (x > 0.82f) 1f - (x - 0.82f) / 0.18f * 0.45f else 1f
+            220f + (peak - 220f) * ramp * fall + (rnd() - 0.5f) * 14f
         }
-        val postSet = BarDataSet(postGroup, "Dopo").apply {
-            color = 0xFF00C853.toInt()
-            setDrawValues(false)
-        }
-
-        val barData = BarData(preSet, postSet).apply { barWidth = 0.35f }
-
-        chart.apply {
-            data = barData
-            groupBars(-0.5f, 0.1f, 0.05f)
-
-            description.isEnabled = false
-            legend.isEnabled      = false   // custom legend in XML
-            setTouchEnabled(false)
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-
-            xAxis.apply {
-                position         = XAxis.XAxisPosition.BOTTOM
-                setDrawGridLines(false)
-                textColor        = 0xFF7A8FA6.toInt()
-                textSize         = 9f
-                granularity      = 1f
-                setCenterAxisLabels(true)
-                valueFormatter   = IndexAxisValueFormatter(labels)
-                axisMinimum      = -0.5f
-                axisMaximum      = withData.size.toFloat() - 0.5f
-            }
-            axisLeft.apply {
-                textColor        = 0xFF7A8FA6.toInt()
-                textSize         = 9f
-                axisMinimum     = 0f
-                setDrawGridLines(true)
-                gridColor        = 0xFF1A1A2A.toInt()
-                gridLineWidth    = 0.5f
-            }
-            axisRight.isEnabled = false
-
-            animateY(600)
-            invalidate()
-        }
+        view.set(t, soot, egt, minutes)
+        view.visibility = View.VISIBLE
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -246,110 +357,19 @@ class HistoryActivity : BaseTabActivity() {
         lifecycleScope.launch {
             try {
                 val html = historyRepo.generateHtmlReport()
-                val fileName = "DPF_Report_${
-                    SimpleDateFormat("yyyyMMdd_HHmm", Locale.ITALY).format(Date())
-                }.html"
+                val fileName = "DPF_Report_${SimpleDateFormat("yyyyMMdd_HHmm", Locale.ITALY).format(Date())}.html"
                 val file = File(cacheDir, fileName)
                 file.writeText(html, Charsets.UTF_8)
-
-                val uri = FileProvider.getUriForFile(
-                    this@HistoryActivity,
-                    "${packageName}.provider",
-                    file
-                )
-
+                val uri = FileProvider.getUriForFile(this@HistoryActivity, "${packageName}.provider", file)
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    type     = "text/html"
+                    type = "text/html"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "Report DPF — Ford Focus 1.5 TDCi")
+                    putExtra(Intent.EXTRA_SUBJECT, "Report DPF, Ford Focus 1.5 TDCi")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivity(Intent.createChooser(intent, "Invia report al meccanico"))
-
             } catch (e: Exception) {
                 Toast.makeText(this@HistoryActivity, "Errore export: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // RecyclerView Adapter
-    // ═════════════════════════════════════════════════════════════════════════
-
-    inner class SessionAdapter : RecyclerView.Adapter<SessionAdapter.VH>() {
-
-        private var items: List<RegenSession> = emptyList()
-
-        fun submitList(list: List<RegenSession>) {
-            items = list
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val v = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_regen_session, parent, false)
-            return VH(v)
-        }
-
-        override fun getItemCount() = items.size
-
-        override fun onBindViewHolder(holder: VH, position: Int) {
-            holder.bind(items[position], position + 1)
-        }
-
-        inner class VH(view: View) : RecyclerView.ViewHolder(view) {
-
-            private val fmt = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.ITALY)
-
-            fun bind(s: RegenSession, num: Int) {
-                val v = itemView
-                val total = items.size
-
-                v.findViewById<TextView>(R.id.tvSessionNum).text   = "#${total - num + 1}"
-                v.findViewById<TextView>(R.id.tvSessionDate).text  = fmt.format(Date(s.startTimestamp))
-                v.findViewById<TextView>(R.id.tvSessionOdo).text   =
-                    if (s.preOdometerKm >= 0) "📍 %,d km · ${s.durationMinutes ?: "—"} min".format(s.preOdometerKm)
-                    else "📍 — · ${s.durationMinutes ?: "—"} min"
-
-                // Regen type badge — detection is always EGT/temperature-based
-                // (no ECU regen-flag PID exists for the EDC17C70), so we label the
-                // source honestly rather than claiming a "Forzata · ECU" reading.
-                val tvType = v.findViewById<TextView>(R.id.tvRegenType)
-                tvType.text = "🌡  Rilevata via temperatura"
-                tvType.setTextColor(0xFF4F8EF7.toInt())
-                tvType.setBackgroundColor(0x224F8EF7)
-
-                // Soot before → after
-                val sootPre  = if (s.preSootPct  >= 0) "${"%.0f".format(s.preSootPct)}%" else "—"
-                val sootPost = s.postSootPct?.let { "${"%.0f".format(it)}%" } ?: "—"
-                v.findViewById<TextView>(R.id.tvSootChange).text = "$sootPre → $sootPost"
-
-                // Peak EGT
-                v.findViewById<TextView>(R.id.tvPeakEgt).text =
-                    if (s.peakEgtC > 0) "${"%.0f".format(s.peakEgtC)} °C" else "—"
-
-                // Coolant (indicates engine was warm enough)
-                v.findViewById<TextView>(R.id.tvCoolant).text =
-                    if (s.preCoolantC >= 0) "${"%.0f".format(s.preCoolantC)} °C" else "—"
-
-                // Result badge
-                val tvResult = v.findViewById<TextView>(R.id.tvResult)
-                when (s.result) {
-                    "COMPLETED"     -> { tvResult.text = "✓ Completata";            tvResult.setTextColor(0xFF34C759.toInt()) }
-                    "ENDED_NATURAL" -> { tvResult.text = "✓ Terminata (naturale)"; tvResult.setTextColor(0xFF34C759.toInt()) }
-                    "INTERRUPTED"   -> { tvResult.text = "⚠ Interrotta";           tvResult.setTextColor(0xFFFF9F0A.toInt()) }
-                    "IN_PROGRESS"   -> { tvResult.text = "⟳ In corso";             tvResult.setTextColor(0xFF4F8EF7.toInt()) }
-                    else            -> { tvResult.text = s.result }
-                }
-
-                // Warning note for interrupted regens
-                val warnView = v.findViewById<TextView>(R.id.tvWarningNote)
-                if (s.result == "INTERRUPTED") {
-                    warnView.visibility = View.VISIBLE
-                    warnView.text = "⚠ Regen interrotta — soot non ridotto. Valutare regen forzata con Ford IDS."
-                } else {
-                    warnView.visibility = View.GONE
-                }
             }
         }
     }

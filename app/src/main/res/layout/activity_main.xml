@@ -1,646 +1,423 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Phone UI - MainActivity layout.
-    Dark automotive theme, card-based layout with ScrollView.
-    Mirrors the Android Auto data display + adds BLE scan/connect controls.
+    v6 "Cruscotto" (preview/redesign_v6.html, approved).
+    Header + connection strip + scrolling body + bottom nav.
+    Body: DPF dials, telltales, regen message, exhaust line with the DPF
+    section, engine mini dials, odometer / oil / rail rows.
+    Dynamic content (telltales, readouts) is built by MainActivity.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/background">
 
-    <!-- Shared tab bar (header + 3 tabs) -->
-    <include layout="@layout/layout_tab_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
-
-    <!-- ── Footer — always visible below scroll content ──────────────────── -->
-    <!-- Declared before ScrollView but placed at bottom via layout_gravity  -->
+    <include layout="@layout/layout_tab_bar"/>
+    <include layout="@layout/layout_conn_strip"/>
 
     <ScrollView
         android:id="@+id/contentBody"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:overScrollMode="never">
 
         <LinearLayout
+            android:id="@+id/bodyStack"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="20dp"
+            android:showDividers="middle"
+            android:divider="@drawable/space_10">
 
-            <!-- tvAppVersion kept hidden — still bound in MainActivity for version display -->
-            <TextView
-                android:id="@+id/tvAppVersion"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="gone"
-                android:text="v3.5" />
-
-            <!-- BLE Connection Card -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- ── 1. Filtro antiparticolato: Soot + Load ─────────────────── -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/card_background"
-                app:strokeColor="@color/card_stroke"
-                app:strokeWidth="1dp"
-                app:cardCornerRadius="12dp">
+                android:orientation="vertical"
+                android:background="@drawable/bg_card">
+
+                <LinearLayout style="@style/V6.PanelHead">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Filtro antiparticolato"/>
+                    <TextView
+                        android:id="@+id/tvUpdated"
+                        style="@style/V6.Note"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="in attesa del dongle"/>
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp"
-                    android:animateLayoutChanges="true">
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="4dp">
 
-                    <!-- ── Accordion header: always visible ──────────────────── -->
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialSoot"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="1dp"
+                        android:contentDescription="Soot"/>
+
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialLoad"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="1dp"
+                        android:contentDescription="Load"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="100 % = rigenerazione"
+                        android:textSize="11sp"
+                        android:textColor="@color/text_tertiary"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="320 % = sostituzione"
+                        android:textSize="11sp"
+                        android:textColor="@color/text_tertiary"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ── 2. Spie del quadro ───────────────────────────────────── -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card">
+
+                <LinearLayout
+                    android:id="@+id/tellsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:paddingTop="11dp"
+                    android:paddingBottom="9dp"/>
+
+                <TextView
+                    android:id="@+id/tvTellsCap"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="10dp"
+                    android:text="Nessuna spia accesa · tutto regolare"
+                    android:textSize="11sp"
+                    android:textColor="@color/text_tertiary"/>
+            </LinearLayout>
+
+            <!-- ── 3. Messaggio rigenerazione (centro strumenti) ────────── -->
+            <LinearLayout
+                android:id="@+id/msgBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="15dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="13dp"
+                android:paddingBottom="13dp">
+
+                <ImageView
+                    android:id="@+id/ivMsgIcon"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:src="@drawable/ic_tt_dpf"
+                    android:importantForAccessibility="no"/>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="14dp"
+                    android:orientation="vertical">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Rigenerazione DPF"/>
+                    <TextView
+                        android:id="@+id/tvMsgTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Inattiva"
+                        android:textSize="17sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/text_primary"/>
+                    <TextView
+                        android:id="@+id/tvMsgSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="Puoi spegnere il motore"
+                        android:textSize="12.5sp"
+                        android:textColor="@color/text_secondary"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/msgRight"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical"
+                    android:gravity="end"
+                    android:visibility="gone">
+                    <TextView
+                        android:id="@+id/tvMsgRight"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="24sp"
+                        android:fontFamily="sans-serif-light"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/text_primary"/>
+                    <TextView
+                        android:id="@+id/tvMsgRightCap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:textAllCaps="true"
+                        android:textSize="10sp"
+                        android:letterSpacing="0.12"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/text_tertiary"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ── 4. Linea di scarico + DPF in sezione ──────────────────── -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card">
+
+                <LinearLayout
+                    style="@style/V6.PanelHead"
+                    android:paddingBottom="4dp">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Linea di scarico"/>
+                    <TextView
+                        android:id="@+id/tvExhHint"
+                        style="@style/V6.Note"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="motore spento"/>
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/ivCar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:src="@drawable/focus_side"
+                    android:contentDescription="Ford Focus, vista laterale"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_marginBottom="10dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_panel_inner">
+
                     <LinearLayout
-                        android:id="@+id/layoutConnectionHeader"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:background="?attr/selectableItemBackground"
-                        android:paddingVertical="4dp">
-
-                        <LinearLayout
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="11dp"
+                        android:paddingBottom="2dp">
+                        <TextView
+                            style="@style/V6.Cap"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="OBD2 Connection"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvConnectionStatus"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/status_disconnected"
-                                android:textColor="@color/status_neutral"
-                                android:textSize="13sp"
-                                android:layout_marginTop="2dp" />
-
-                        </LinearLayout>
-
-                        <!-- Chevron: ▾ = expanded, ▸ = collapsed -->
+                            android:text="DPF · sezione"/>
                         <TextView
-                            android:id="@+id/tvConnectionChevron"
+                            android:id="@+id/tvDpH"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="▾"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="18sp"
-                            android:paddingStart="8dp" />
-
+                            android:text="ΔP -- kPa"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="@color/accent"/>
                     </LinearLayout>
 
-                    <!-- ── Collapsible section: scan / disconnect / ECU ───────── -->
-                    <!-- Starts VISIBLE (disconnected = user needs to connect) -->
-                    <LinearLayout
-                        android:id="@+id/layoutConnectionButtons"
+                    <com.example.fordfocusdpfscan.ui.v6.DpfSectionView
+                        android:id="@+id/dpfSection"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_marginTop="12dp"
-                        android:visibility="visible">
+                        android:paddingStart="2dp"
+                        android:paddingEnd="2dp"
+                        android:contentDescription="Sezione del filtro antiparticolato"/>
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_horizontal"
-                            android:layout_marginBottom="8dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnScan"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_marginEnd="8dp"
-                                android:text="@string/btn_scan"
-                                android:textSize="12sp"
-                                app:backgroundTint="@color/dpf_blue_light" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDisconnect"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/btn_disconnect"
-                                android:visibility="gone"
-                                app:backgroundTint="@color/status_danger" />
-
-                        </LinearLayout>
-
-                        <!-- ECU Scanner button — visible only when connected -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnScanEcu"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Scansiona ECU PIDs"
-                            android:textSize="12sp"
-                            android:visibility="gone"
-                            app:backgroundTint="@color/dpf_blue_dark"
-                            app:strokeColor="@color/dpf_orange"
-                            app:strokeWidth="1dp" />
-
-                        <!-- Fault-code reader button — visible only when connected -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnReadDtc"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="🔧  Codici errore (spia motore)"
-                            android:textSize="12sp"
-                            android:visibility="gone"
-                            app:backgroundTint="@color/dpf_blue_dark"
-                            app:strokeColor="@color/dpf_orange"
-                            app:strokeWidth="1dp" />
-
-                    </LinearLayout>
-
-                    <!-- AI Assistant (chat) — always visible -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnAiAssistant"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="💬  Assistente AI"
-                        android:textSize="12sp"
-                        app:backgroundTint="@color/dpf_blue_dark"
-                        app:strokeColor="@color/dpf_orange"
-                        app:strokeWidth="1dp" />
-
-                    <!-- AI Settings — always visible (key + cost monitor) -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnAiSettings"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="🤖  Impostazioni AI"
-                        android:textSize="12sp"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        app:strokeColor="@color/dpf_orange" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- DPF Load + Soot Card — circular PieChart gauges -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/card_background"
-                app:strokeColor="@color/card_stroke"
-                app:strokeWidth="1dp"
-                app:cardCornerRadius="12dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <!-- Card title -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="DPF STATUS"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.12"
-                        android:layout_marginBottom="4dp" />
-
-                    <!-- Hidden note (set via code when needed) -->
-                    <TextView
-                        android:id="@+id/tvDpfNote"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=""
-                        android:textColor="@color/text_secondary"
-                        android:textSize="10sp"
-                        android:layout_marginBottom="4dp" />
-
-                    <!-- ── Gauge row: LOAD | SOOT ─────────────────────────── -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="12dp">
-
-                        <!-- LOAD gauge -->
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:gravity="center">
-
-                            <FrameLayout
-                                android:layout_width="128dp"
-                                android:layout_height="128dp">
-
-                                <com.github.mikephil.charting.charts.PieChart
-                                    android:id="@+id/chartDpfLoad"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="match_parent" />
-
-                                <!-- Centre overlay: value + unit -->
-                                <LinearLayout
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_gravity="center"
-                                    android:orientation="vertical"
-                                    android:gravity="center">
-
-                                    <TextView
-                                        android:id="@+id/tvDpfLoad"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="—"
-                                        android:textColor="@color/text_primary"
-                                        android:textSize="24sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="%"
-                                        android:textColor="@color/text_secondary"
-                                        android:textSize="11sp" />
-
-                                </LinearLayout>
-                            </FrameLayout>
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/label_dpf_load"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                android:letterSpacing="0.08"
-                                android:layout_marginTop="6dp" />
-
-                        </LinearLayout>
-
-                        <!-- SOOT gauge -->
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:gravity="center">
-
-                            <FrameLayout
-                                android:layout_width="128dp"
-                                android:layout_height="128dp">
-
-                                <com.github.mikephil.charting.charts.PieChart
-                                    android:id="@+id/chartDpfSoot"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="match_parent" />
-
-                                <!-- Centre overlay: value + unit -->
-                                <LinearLayout
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_gravity="center"
-                                    android:orientation="vertical"
-                                    android:gravity="center">
-
-                                    <TextView
-                                        android:id="@+id/tvDpfSoot"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="—"
-                                        android:textColor="@color/text_primary"
-                                        android:textSize="24sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="%"
-                                        android:textColor="@color/text_secondary"
-                                        android:textSize="11sp" />
-
-                                </LinearLayout>
-                            </FrameLayout>
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/label_dpf_soot"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp"
-                                android:textStyle="bold"
-                                android:letterSpacing="0.08"
-                                android:layout_marginTop="6dp" />
-
-                        </LinearLayout>
-
-                    </LinearLayout>
-
-                    <!-- Divider -->
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="@color/card_border"
-                        android:layout_marginBottom="12dp" />
+                        android:background="@color/line"/>
 
-                    <!-- DPF Delta Pressure row (PID 01 7A) -->
                     <LinearLayout
+                        android:id="@+id/dpfRead"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="DPF Delta P (01 7A)"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tvDpfDeltaNote"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="idle ~0 | cruise 5-15 kPa"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="10sp" />
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/tvDpfDeltaP"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
+                        android:orientation="horizontal"/>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Regeneration Status Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardRegen"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/card_background"
-                app:strokeColor="@color/card_stroke"
-                app:strokeWidth="1dp"
-                app:cardCornerRadius="12dp">
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/line"/>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="11dp"
+                    android:paddingBottom="11dp">
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="@string/label_regen_status"
-                        android:textColor="@color/text_secondary"
+                        android:layout_weight="1"
+                        android:text="Prossima rigenerazione stimata"
                         android:textSize="13sp"
-                        android:layout_marginBottom="6dp" />
-
+                        android:textColor="@color/text_secondary"/>
                     <TextView
-                        android:id="@+id/tvRegenStatus"
+                        android:id="@+id/tvNextRegen"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/regen_inactive"
-                        android:textColor="@color/status_ok"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
+                        android:text="--"
+                        android:textSize="15sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/text_primary"/>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-            <!-- Temperatures Card -->
-            <com.google.android.material.card.MaterialCardView
+            <!-- ── 5. Motore: 4 quadranti mini ───────────────────────────── -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/card_background"
-                app:strokeColor="@color/card_stroke"
-                app:strokeWidth="1dp"
-                app:cardCornerRadius="12dp">
+                android:orientation="vertical"
+                android:background="@drawable/bg_card">
+
+                <LinearLayout style="@style/V6.PanelHead">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Motore"/>
+                    <TextView
+                        style="@style/V6.Note"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="OBD2 live"/>
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="4dp">
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialCool"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Temperature"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp" />
-
-                    <!-- EGT row -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:contentDescription="Temperatura acqua"/>
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialOil"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/label_egt"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvEgt"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
-
-                    <!-- Coolant Temp row -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/label_coolant"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvCoolant"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="Temperatura olio"/>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Distanze ECU Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/card_background"
-                app:strokeColor="@color/card_stroke"
-                app:strokeWidth="1dp"
-                app:cardCornerRadius="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="10dp">
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialBoost"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Distanze (ECU)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp" />
-
-                    <!-- Odometer - PID 22 DD01 -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:contentDescription="Pressione turbo"/>
+                    <com.example.fordfocusdpfscan.ui.v6.DialView
+                        android:id="@+id/dialVolt"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Odometro (TOT)"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvOdometer"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
-
-                    <!-- Km dall'ultima rigenerazione - PID 22 050B -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="8dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Prossima regen (stima)"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvLastRegen"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
-
-                    <!-- Km dall'ultimo cambio olio - PID 22 0542 -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Cambio olio (OILCHG)"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvOilChange"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/value_no_data"
-                            android:textColor="@color/text_primary"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                    </LinearLayout>
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="Tensione batteria"/>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
 
-            <!-- Bottom padding -->
-            <View
+            <!-- ── 6. Odometro, cambio olio, rail ───────────────────────── -->
+            <LinearLayout
+                android:id="@+id/kvBox"
                 android:layout_width="match_parent"
-                android:layout_height="24dp" />
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card"/>
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- ── Footer (shared) ──────────────────────────────────────────────── -->
-    <include
-        android:id="@+id/layoutFooter"
-        layout="@layout/layout_footer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
-
+    <include layout="@layout/layout_bottom_nav"/>
 </LinearLayout>

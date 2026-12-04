@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versione-4.21-blue"/>
+  <img src="https://img.shields.io/badge/versione-4.22-blue"/>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20·%20target%2016-green"/>
   <img src="https://img.shields.io/badge/Kotlin-2.x-purple"/>
   <img src="https://img.shields.io/badge/Android%20Auto-✓-orange"/>
@@ -37,20 +37,25 @@
 
 ## ✨ Funzionalità
 
-### 🔍 Monitor
-- Gauge circolari per **DPF Load %** e **DPF Soot %** con colori in tempo reale
-- **Delta P** (pressione differenziale) con range idle/marcia
-- **Stato rigenerazione** automatico: Inattiva / Warning / Attiva / Completata
-- Rilevamento regen **multi-segnale**: EGT ingresso ≥550 °C, **calo del soot** nel tempo, o esotermia del filtro (uscita ≫ ingresso) — cattura anche le regen a temperatura moderata
-- Temperature: EGT, refrigerante
-- Distanze ECU: odometro, km da ultima regen, km da ultimo tagliando
+### 🎛 Interfaccia (dalla 4.22)
+- Nuovo look **"Cruscotto Ford"**: grafite scuro, blu Ford, numeri tabellari, niente emoji
+- Intestazione con veicolo, **chip di connessione** (Connesso / Ricerca / Offline) e pulsante Strumenti
+- **Barra di stato** sotto l'intestazione: dice perché il dongle non è collegato e offre l'azione giusta (Riprova, Collega, Concedi, Attiva Bluetooth)
+- Pannello **Connessione dongle**: dongle in uso, stato, ultimo dato, ultimi eventi Bluetooth, Riprova / Riconnetti / Cambia dongle / Condividi log
+- Navigazione in basso: Cruscotto · Diagnosi · Storico · Servizi (anche con swipe)
 
-### 📡 Diagnostica
-- Sensori motore live: RPM, velocità, carico motore, boost (MAP)
-- Sezione DPF avanzata: Soot %, Load %, Delta P, EGT, ΔT pre-post DPF
-- Sezione Alimentazione: **tensione batteria**, **pressione rail carburante**, **temperatura aria aspirata**
-- Barra colorata di stato per ogni cella (verde / ambra / rossa)
-- Hint contestuali con range normali per ogni parametro
+### 🔍 Cruscotto
+- Quadranti analogici **Soot** e **Load** (0–320 %, zone verde / ambra / rossa) con lancetta animata e autotest all'avvio
+- **Spie** stile quadro: spente se tutto è regolare, accese in ambra o rosso (DPF, batteria, olio, acqua)
+- Riquadro **rigenerazione**: Inattiva / Possibile / In corso / Completata, con cosa fare col motore, durata ed EGT
+- **Linea di scarico**: Focus vista di lato e sezione del DPF con barre Soot e Load, sensori EGT e flusso dei gas animato solo a motore acceso
+- Mini quadranti **Acqua**, **Olio**, **Boost**, **Batteria**; odometro, km dal cambio olio, pressione rail
+- Rilevamento regen **multi-segnale**: EGT ingresso ≥550 °C, **calo del soot** nel tempo, o esotermia del filtro (uscita ≫ ingresso)
+
+### 📡 Diagnosi
+- Grafico **ultimi 5 minuti** con soglia, a scelta tra Soot, EGT ingresso, ΔP e giri
+- Sezioni Filtro antiparticolato, Motore e Alimentazione: ogni valore con range normale, **mini grafico** dell'andamento e quadratino di stato
+- Valori: Soot, Load, ΔP, EGT in/out, giri, velocità, carico, boost, refrigerante, olio, batteria, rail, aria aspirata
 
 ### 🩺 Codici errore (DTC)
 - Lettura spia motore dalla centralina: codici **confermati / in sospeso / permanenti**
@@ -66,14 +71,15 @@
 
 ### 📋 Storico
 - Registrazione automatica di ogni sessione di rigenerazione
-- Grafico a barre Soot prima/dopo per le ultime 8 sessioni
-- Card sessione con: data, km, rilevamento (🌡 via temperatura EGT), EGT picco, risultato
+- Riepilogo: totali, completate, durata media, calo medio del soot
+- Grafico Soot prima / dopo per le ultime 5 rigenerazioni
+- Ogni sessione con data, km, durata, **curva soot + EGT** registrata, EGT picco, refrigerante e risultato
 - **Salute DPF**: distanza media tra le rigenerazioni con indicatore di stato
 - Export report HTML per il meccanico tramite share sheet
 
 ### 🔧 Servizi
-- Promemoria manutenzione con card colorate: **verde / arancio / rosso** in base ai km rimanenti
-- Barra di avanzamento km usati / intervallo per ogni promemoria
+- Promemoria manutenzione con bordo di stato **verde / ambra / rosso** (In regola, In scadenza, Urgente, Scaduto)
+- Scala dei km usati sull'intervallo con la posizione attuale, km fatto e prossimo
 - **Tagliando olio gestito automaticamente** dalla centralina (PID 22 0542): si aggiorna da solo ad ogni connessione, senza input manuale — con **intervallo di avviso modificabile**
 - Odometro robusto: ultimo valore valido memorizzato, disponibile anche offline, con filtro anti-glitch
 - Aggiunta promemoria personalizzati (titolo, intervallo km, ultimo intervento)

@@ -508,7 +508,7 @@ class BleManager(private val context: Context) {
                     ev("Supervisor crashed: ${t.javaClass.simpleName}: ${t.message}")
                     try { teardownTransport() } catch (_: Throwable) {}
                     DpfRepository.updateBleConnected(false)
-                    setPhase(LinkPhase.WAITING_RETRY, nextRetryAtMs = now() + 5_000L, detail = "Errore interno — riprovo")
+                    setPhase(LinkPhase.WAITING_RETRY, nextRetryAtMs = now() + 5_000L, detail = "Errore interno, riprovo")
                     // Self-heal: relaunch the supervisor shortly.
                     scope.launch {
                         delay(5_000L)
@@ -622,7 +622,7 @@ class BleManager(private val context: Context) {
                 (hint == TRANSPORT_SPP || (hint == null && ElmProfiles.isClassicSppName(savedName())))) {
                 // Classic-BT dongle that is no longer paired: say so instead of scanning BLE in vain.
                 return Plan.Blocked(LinkPhase.NOT_BONDED,
-                    "Dongle non associato — associalo da Impostazioni › Bluetooth", 30_000L)
+                    "Dongle non associato, associalo da Impostazioni › Bluetooth", 30_000L)
             }
             if (!hasScanPermission())
                 return Plan.Blocked(LinkPhase.NO_PERMISSION, "Permesso scansione BLE mancante", 10_000L)

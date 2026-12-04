@@ -1,605 +1,366 @@
 package com.example.fordfocusdpfscan.ui
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanResult
-import android.bluetooth.le.ScanSettings
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.fordfocusdpfscan.R
+import com.example.fordfocusdpfscan.car.Tone
 import com.example.fordfocusdpfscan.data.DpfData
 import com.example.fordfocusdpfscan.data.DpfRepository
 import com.example.fordfocusdpfscan.data.RegenStatus
 import com.example.fordfocusdpfscan.databinding.ActivityMainBinding
-import com.example.fordfocusdpfscan.service.DpfForegroundService
-import com.github.mikephil.charting.charts.PieChart
-import com.github.mikephil.charting.data.PieData
-import com.github.mikephil.charting.data.PieDataSet
-import com.github.mikephil.charting.data.PieEntry
-import kotlinx.coroutines.flow.collectLatest
+import com.example.fordfocusdpfscan.ui.v6.ConnUi
+import com.example.fordfocusdpfscan.ui.v6.DialView
+import com.example.fordfocusdpfscan.ui.v6.DialView.Zone
+import com.example.fordfocusdpfscan.ui.v6.LiveHistory
+import com.example.fordfocusdpfscan.ui.v6.PhoneThresholds
+import com.example.fordfocusdpfscan.ui.v6.Ui
+import com.example.fordfocusdpfscan.ui.v6.V6
+import com.example.fordfocusdpfscan.ui.v6.V6Type
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// MainActivity.kt — Phone UI entry point.
+// MainActivity.kt — v6 "Cruscotto" (first tab, launched by the splash).
 //
-// Responsibilities:
-//   1. Request BLE + notification permissions.
-//   2. Start/stop the DpfForegroundService (which owns the BleManager).
-//   3. Display live DPF data from DpfRepository.dpfData StateFlow.
-//   4. Allow the user to manually enter the last service km.
+// Shows the live DpfRepository data as a Ford-style instrument cluster:
+//   1. Soot + Load analog dials (0–320 %, 100 % = regeneration)
+//   2. Telltales: off when all is fine, lit amber / red like the real cluster
+//   3. Regeneration message (what to do with the engine right now)
+//   4. Exhaust line: car side view + DPF section, animated only with the engine on
+//   5. Engine mini dials: coolant, oil, boost, battery
+//   6. Odometer, km since oil change, rail pressure
 //
-// The actual BLE scanning and OBD2 polling happen inside DpfForegroundService
-// and BleManager — this activity is only the control panel and display.
+// Connection (chip, strip, sheets, picker, permissions, auto-connect) is handled
+// by BaseTabActivity for every tab.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class MainActivity : BaseTabActivity() {
 
     override val tabIndex = 0
 
-    private lateinit var binding: ActivityMainBinding
+    private lateinit var b: ActivityMainBinding
+    private val readValues = arrayOfNulls<TextView>(4)
+    private val readCaps = arrayOfNulls<TextView>(4)
+    private val tellIcons = mutableListOf<ImageView>()
+    private val tellLabels = mutableListOf<TextView>()
+    private lateinit var kvOdo: TextView
+    private lateinit var kvOil: TextView
+    private lateinit var kvRail: TextView
+    private var lastData: DpfData = DpfData()
+    private var ready = false
 
-    // ── Device picker state ───────────────────────────────────────────────────
-    private val discoveredDevices = mutableListOf<BluetoothDevice>()
-    private var bleScanCallback: ScanCallback? = null
-    private var devicePickerDialog: AlertDialog? = null
-    private val scanStopHandler = Handler(Looper.getMainLooper())
-
-    /** Last connection state applied to the connection card. Used so the card
-     *  (and its accordion) is only touched on a real connect/disconnect
-     *  transition — NOT on every DpfData emission, which would otherwise slam
-     *  the accordion shut ~10×/second the instant the user expands it. */
-    private var lastConnectedState: Boolean? = null
-
-    // ── SharedPreferences key for last connected device ───────────────────────
-    private val PREFS_NAME = "focus_prefs"
-    private val KEY_LAST_ADDRESS = "last_device_address"
-    private val KEY_LAST_NAME = "last_device_name"
-
-    // ── Permission launcher ───────────────────────────────────────────────────
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val allGranted = results.values.all { it }
-        if (allGranted) {
-            startBleService()
-        } else {
-            Toast.makeText(this,
-                "Bluetooth permissions are required to connect to the OBD dongle.",
-                Toast.LENGTH_LONG).show()
-        }
+    companion object {
+        /** The needle self-test runs once per app start, not on every tab switch. */
+        private var sweptOnce = false
+        private val TELLS = listOf(
+            R.drawable.ic_tt_dpf to "DPF",
+            R.drawable.ic_tt_engine to "Motore",
+            R.drawable.ic_tt_batt to "Batt.",
+            R.drawable.ic_tt_oil to "Olio",
+            R.drawable.ic_tt_cool to "Acqua"
+        )
     }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // Lifecycle
-    // ═════════════════════════════════════════════════════════════════════════
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+        b = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(b.root)
 
-        setupClickListeners()
-        setupGauges()
-        setupFooter()
-        observeDpfData()
-        observeConnectionState()
-    }
+        configureDials()
+        buildTelltales()
+        buildDpfReadout()
+        buildKv()
 
-    /**
-     * Auto-connect when the app comes to the foreground, IF:
-     *   • All required BT/notification permissions are already granted
-     *   • A device address was saved from a previous session
-     *   • The service is not already connected (BleManagerHolder.instance == null
-     *     means the service hasn't been started yet in this process)
-     *
-     * This avoids the extra button-press the user had to do every time.
-     */
-    override fun onStart() {
-        super.onStart()
-        autoConnectIfNeeded()
-    }
-
-    private fun autoConnectIfNeeded() {
-        // Only auto-connect if permissions are already granted — don't prompt here
-        if (!hasRequiredPermissions()) return
-        // If BLE is already CONNECTED (not just service running), skip
-        val existingManager = com.example.fordfocusdpfscan.ble.BleManagerHolder.instance
-        if (existingManager != null &&
-            existingManager.connectionState.value == com.example.fordfocusdpfscan.data.ConnectionState.CONNECTED) return
-        // If no device was ever saved, nothing to connect to
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val lastAddress = prefs.getString(KEY_LAST_ADDRESS, null) ?: return
-        val lastName    = prefs.getString(KEY_LAST_NAME, lastAddress) ?: lastAddress
-
-        Log.d("FOCUS_Main", "Auto-connecting to $lastName ($lastAddress)…")
-        Toast.makeText(this,
-            "Riconnessione a $lastName…",
-            Toast.LENGTH_SHORT).show()
-        connectToDeviceAddress(lastAddress)
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // PieChart gauge helpers
-    // ═════════════════════════════════════════════════════════════════════════
-
-    /**
-     * One-time configuration for a PieChart used as a donut gauge.
-     * The chart has no labels, legend or description — only a coloured arc.
-     * The hole is transparent so the card background shows through.
-     */
-    private fun setupGauges() {
-        listOf(binding.chartDpfLoad, binding.chartDpfSoot).forEach { chart ->
-            chart.apply {
-                holeRadius              = 74f          // large hole = thin donut ring
-                transparentCircleRadius = 0f
-                setHoleColor(android.graphics.Color.TRANSPARENT)
-                setDrawEntryLabels(false)
-                description.isEnabled  = false
-                legend.isEnabled       = false
-                isRotationEnabled      = false
-                setTouchEnabled(false)
-                minOffset              = 0f
-                setDrawCenterText(false)
-                // Draw grey placeholder ring so the gauge looks "full" from the start
-                updateGauge(this, 0f, 320f, getColor(R.color.status_ok))
-            }
+        lastData = DpfRepository.dpfData.value
+        if (!sweptOnce) {
+            sweptOnce = true
+            val dials = listOf(b.dialSoot, b.dialLoad, b.dialCool, b.dialOil, b.dialBoost, b.dialVolt)
+            var left = dials.size
+            dials.forEach { d -> d.sweep { if (--left == 0) { ready = true; render(lastData) } } }
+        } else {
+            ready = true
         }
-    }
+        render(lastData, animate = false)
 
-    /**
-     * Updates a donut gauge with [value] on a [maxForDisplay] scale.
-     * Values beyond [maxForDisplay] are capped visually (arc goes full circle)
-     * but the numeric label in the overlay TextView is not capped — caller sets that.
-     *
-     * @param chart        The PieChart to update.
-     * @param value        Raw sensor value (e.g. loadPercentage 0–320).
-     * @param maxForDisplay Upper bound that maps to 100 % arc (e.g. 320 for DPF load/soot).
-     * @param fillColor    ARGB int for the filled arc.
-     */
-    private fun updateGauge(chart: PieChart, value: Float, maxForDisplay: Float, fillColor: Int) {
-        val fillPct     = if (value < 0f) 0f else (value / maxForDisplay * 100f).coerceIn(0f, 100f)
-        val emptyPct    = 100f - fillPct
-        val emptyColor  = 0xFF1A1A2A.toInt()   // AMOLED track — dark but visible on true black
-
-        val entries = listOf(PieEntry(fillPct), PieEntry(emptyPct))
-        val dataSet = PieDataSet(entries, "").apply {
-            colors      = listOf(fillColor, emptyColor)
-            setDrawValues(false)
-            sliceSpace  = 0f
-        }
-        chart.data = PieData(dataSet)
-        chart.invalidate()
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // UI setup
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun setupFooter() {
-        // Version — always in sync with build.gradle versionName
-        binding.layoutFooter.tvFooterVersion.text = "v${com.example.fordfocusdpfscan.BuildConfig.VERSION_NAME}"
-
-        // GitHub link — opens in browser on tap
-        binding.layoutFooter.tvFooterGithub.setOnClickListener {
-            val intent = android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://github.com/andreasesuru")
-            )
-            startActivity(intent)
-        }
-    }
-
-    private fun setupClickListeners() {
-        // ── Accordion header toggle ───────────────────────────────────────────
-        binding.layoutConnectionHeader.setOnClickListener {
-            val isExpanded = binding.layoutConnectionButtons.visibility == View.VISIBLE
-            binding.layoutConnectionButtons.visibility = if (isExpanded) View.GONE else View.VISIBLE
-            binding.tvConnectionChevron.text = if (isExpanded) "▸" else "▾"
-        }
-
-        // ── Scan & Connect button ─────────────────────────────────────────────
-        binding.btnScan.setOnClickListener {
-            if (hasRequiredPermissions()) {
-                onScanButtonPressed()
-            } else {
-                requestRequiredPermissions()
-            }
-        }
-
-        // ── Disconnect button ─────────────────────────────────────────────────
-        binding.btnDisconnect.setOnClickListener {
-            val intent = Intent(this, DpfForegroundService::class.java).apply {
-                action = DpfForegroundService.ACTION_DISCONNECT
-            }
-            startService(intent)
-        }
-
-        // ── ECU PID Scanner ───────────────────────────────────────────────────
-        binding.btnScanEcu.setOnClickListener {
-            startActivity(Intent(this, EcuScanActivity::class.java))
-        }
-
-        // ── Fault-code reader (DTC) ─────────────────────────────────────────────
-        binding.btnReadDtc.setOnClickListener {
-            startActivity(Intent(this, DtcActivity::class.java))
-        }
-
-        // ── AI Assistant (chat) ───────────────────────────────────────────────
-        binding.btnAiAssistant.setOnClickListener {
-            startActivity(Intent(this, AiChatActivity::class.java))
-        }
-
-        // ── AI Settings ─────────────────────────────────────────────────────────
-        binding.btnAiSettings.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
-
-        // Tab bar highlighting + click listeners are handled centrally by BaseTabActivity.
-
-        // Oil change km and last regen km are now read live from ECU —
-        // no manual input needed.
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // Data observers
-    // ═════════════════════════════════════════════════════════════════════════
-
-    /** Observes DpfRepository and updates all UI views on every emission. */
-    private fun observeDpfData() {
         lifecycleScope.launch {
-            DpfRepository.dpfData.collectLatest { data ->
-                updateDpfViews(data)
-            }
-        }
-    }
-
-    /** Observes BLE connection state to update the connection card. */
-    private fun observeConnectionState() {
-        // We infer connection state from DpfData.bleConnected for simplicity.
-        // A more granular approach would observe BleManager.connectionState directly
-        // via a bound service — suitable for a future improvement.
-        lifecycleScope.launch {
-            DpfRepository.dpfData.collectLatest { data ->
-                updateConnectionCard(data.bleConnected)
-            }
-        }
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // View update helpers
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun updateDpfViews(data: DpfData) {
-        // ── DPF Load — PID 22 0579 (closed-loop) ─────────────────────────────
-        val loadFill = dpfColor(data.loadPercentage)
-        if (data.loadPercentage >= 0) {
-            binding.tvDpfLoad.text = "${data.loadPercentage.toInt()}"
-            binding.tvDpfLoad.setTextColor(loadFill)
-            binding.tvDpfNote.text = ""
-        } else {
-            binding.tvDpfLoad.text = "—"
-            binding.tvDpfLoad.setTextColor(getColor(R.color.text_secondary))
-            binding.tvDpfNote.text = ""
-        }
-        updateGauge(binding.chartDpfLoad, data.loadPercentage, 320f, loadFill)
-
-        // ── DPF Soot — PID 22 057B (open-loop) ───────────────────────────────
-        val sootFill = dpfColor(data.sootPercentage)
-        if (data.sootPercentage >= 0) {
-            binding.tvDpfSoot.text = "${data.sootPercentage.toInt()}"
-            binding.tvDpfSoot.setTextColor(sootFill)
-        } else {
-            binding.tvDpfSoot.text = "—"
-            binding.tvDpfSoot.setTextColor(getColor(R.color.text_secondary))
-        }
-        updateGauge(binding.chartDpfSoot, data.sootPercentage, 320f, sootFill)
-
-        // ── DPF Differential Pressure (01 7A — dato reale confermato) ─────────
-        if (data.dpfDeltaPressureKpa >= 0f) {
-            val kPa = data.dpfDeltaPressureKpa
-            binding.tvDpfDeltaP.text = "${"%.2f".format(kPa)} kPa"
-            // Color thresholds based on typical DPF behaviour:
-            // <8 kPa = OK (green), 8–15 kPa = attention (orange), >15 kPa = possible blockage (red)
-            binding.tvDpfDeltaP.setTextColor(
-                when {
-                    kPa >= 15f -> getColor(R.color.status_danger)
-                    kPa >= 8f  -> getColor(R.color.status_warning)
-                    else       -> getColor(R.color.status_ok)
-                }
-            )
-        } else {
-            binding.tvDpfDeltaP.text = getString(R.string.value_no_data)
-            binding.tvDpfDeltaP.setTextColor(getColor(R.color.text_secondary))
-        }
-
-        // ── Regen Status ──────────────────────────────────────────────────────
-        val (regenText, regenColor) = when (data.regenStatus) {
-            RegenStatus.INACTIVE  -> Pair(getString(R.string.regen_inactive),
-                getColor(R.color.status_ok))
-            RegenStatus.WARNING   -> Pair(getString(R.string.regen_warning),
-                getColor(R.color.status_warning))
-            RegenStatus.ACTIVE    -> Pair(getString(R.string.regen_active),
-                getColor(R.color.status_danger))
-            RegenStatus.COMPLETED -> Pair(getString(R.string.regen_completed),
-                getColor(R.color.status_ok))
-        }
-        binding.tvRegenStatus.text = regenText
-        binding.tvRegenStatus.setTextColor(regenColor)
-
-        // ── EGT ───────────────────────────────────────────────────────────────
-        binding.tvEgt.text = if (data.egtCelsius >= 0)
-            "${"%.0f".format(data.egtCelsius)} °C"
-        else getString(R.string.value_no_data)
-
-        binding.tvEgt.setTextColor(
-            when {
-                data.egtCelsius >= 550f -> getColor(R.color.status_danger)
-                data.egtCelsius >= 450f -> getColor(R.color.status_warning)
-                else                    -> getColor(R.color.text_primary)
-            }
-        )
-
-        // ── Coolant ───────────────────────────────────────────────────────────
-        binding.tvCoolant.text = if (data.coolantTempC >= 0)
-            "${"%.0f".format(data.coolantTempC)} °C"
-        else getString(R.string.value_no_data)
-
-        binding.tvCoolant.setTextColor(
-            if (data.coolantTempC > 100f) getColor(R.color.status_danger)
-            else getColor(R.color.text_primary)
-        )
-
-        // ── Odometer (live from ECU — PID 22 DD01) ───────────────────────────
-        binding.tvOdometer.text = if (data.odometerKm > 0L)
-            "%,d km".format(data.odometerKm)
-        else getString(R.string.value_no_data)
-
-        // ── Km alla prossima rigenerazione (ECU countdown — PID 22 050B) ──────
-        binding.tvLastRegen.text = if (data.kmSinceLastRegen >= 0L)
-            "tra ~%,d km".format(data.kmSinceLastRegen)
-        else getString(R.string.value_no_data)
-
-        // ── Km dall'ultimo cambio olio (ECU — PID 22 0542) ────────────────────
-        binding.tvOilChange.text = if (data.kmSinceOilChange >= 0L)
-            "%,d km".format(data.kmSinceOilChange)
-        else getString(R.string.value_no_data)
-    }
-
-    private fun updateConnectionCard(connected: Boolean) {
-        // Only react to an actual connect/disconnect transition. Without this
-        // guard the accordion (layoutConnectionButtons) is force-set on every
-        // DpfData emission, re-collapsing it the moment the user expands it.
-        if (connected == lastConnectedState) return
-        lastConnectedState = connected
-
-        if (connected) {
-            binding.tvConnectionStatus.text = getString(R.string.status_connected)
-            binding.tvConnectionStatus.setTextColor(getColor(R.color.status_ok))
-            binding.btnScan.visibility       = View.GONE
-            binding.btnDisconnect.visibility = View.VISIBLE
-            binding.btnScanEcu.visibility    = View.VISIBLE
-            binding.btnReadDtc.visibility    = View.VISIBLE
-            // Auto-collapse accordion: connected = rare to need these buttons
-            binding.layoutConnectionButtons.visibility = View.GONE
-            binding.tvConnectionChevron.text = "▸"
-        } else {
-            binding.tvConnectionStatus.text = getString(R.string.status_disconnected)
-            binding.tvConnectionStatus.setTextColor(getColor(R.color.status_neutral))
-            binding.btnScan.visibility       = View.VISIBLE
-            binding.btnDisconnect.visibility = View.GONE
-            binding.btnScanEcu.visibility    = View.GONE
-            binding.btnReadDtc.visibility    = View.GONE
-            // Auto-expand accordion: disconnected = user needs to tap Scan
-            binding.layoutConnectionButtons.visibility = View.VISIBLE
-            binding.tvConnectionChevron.text = "▾"
-        }
-    }
-
-    /**
-     * Returns the appropriate color for a DPF load/soot percentage (0–320 scale).
-     *   <100% = normal (green) — DPF healthy, no regen needed
-     *   100–200% = warning (orange) — regen triggered or in progress
-     *   >200% = danger (red) — regen blocked, ECU in safe mode
-     *   < 0   = muted (no data)
-     */
-    private fun dpfColor(pct: Float): Int = when {
-        pct < 0f   -> getColor(R.color.text_secondary)
-        pct < 100f -> getColor(R.color.status_ok)
-        pct < 200f -> getColor(R.color.status_warning)
-        else       -> getColor(R.color.status_danger)
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // BLE Service control
-    // ═════════════════════════════════════════════════════════════════════════
-
-    /**
-     * Called when the user presses the scan button.
-     * If a device was connected before, offers quick-reconnect OR new scan.
-     * Otherwise, opens the device picker immediately.
-     */
-    private fun onScanButtonPressed() {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val lastAddress = prefs.getString(KEY_LAST_ADDRESS, null)
-        val lastName    = prefs.getString(KEY_LAST_NAME, lastAddress)
-
-        if (lastAddress != null) {
-            AlertDialog.Builder(this)
-                .setTitle("Connetti dispositivo")
-                .setItems(arrayOf(
-                    "Riconnetti: $lastName",
-                    "Cerca nuovo dispositivo…"
-                )) { _, which ->
-                    if (which == 0) connectToDeviceAddress(lastAddress)
-                    else showDevicePicker()
-                }
-                .setNegativeButton("Annulla", null)
-                .show()
-        } else {
-            showDevicePicker()
-        }
-    }
-
-    /** Opens the device picker showing bonded Classic BT devices + BLE scan results. */
-    @SuppressLint("MissingPermission")
-    private fun showDevicePicker() {
-        discoveredDevices.clear()
-        val listItems   = arrayListOf<String>()
-        val listAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, listItems)
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Seleziona dispositivo OBD2")
-            .setAdapter(listAdapter) { _, which ->
-                val device = discoveredDevices[which]
-                stopDeviceScan()
-                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                    .putString(KEY_LAST_ADDRESS, device.address)
-                    .putString(KEY_LAST_NAME, device.name ?: device.address)
-                    .apply()
-                connectToDeviceAddress(device.address)
-            }
-            .setNegativeButton("Annulla") { _, _ -> stopDeviceScan() }
-            .create()
-
-        devicePickerDialog = dialog
-        dialog.show()
-
-        val bleAdapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-
-        // ── Prima mostra i dispositivi già associati (Android-Vlink) ──────────
-        val bonded = bleAdapter?.bondedDevices ?: emptySet()
-        bonded.forEach { device ->
-            val name = device.name ?: device.address
-            if (discoveredDevices.none { it.address == device.address }) {
-                discoveredDevices.add(device)
-                listItems.add("★ $name  (già associato)\n${device.address}")
-            }
-        }
-        if (bonded.isNotEmpty()) {
-            listAdapter.notifyDataSetChanged()
-            dialog.setTitle("Dispositivi (${discoveredDevices.size})")
-        }
-
-        // ── Poi fa scan BLE per aggiungere eventuali dispositivi BLE ──────────
-        val scanner = bleAdapter?.bluetoothLeScanner ?: run {
-            if (discoveredDevices.isEmpty())
-                Toast.makeText(this, "Bluetooth non disponibile", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-
-        bleScanCallback = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val device = result.device
-                val name   = device.name?.takeIf { it.isNotBlank() } ?: "Senza nome"
-                if (discoveredDevices.none { it.address == device.address }) {
-                    discoveredDevices.add(device)
-                    runOnUiThread {
-                        listItems.add("$name  (BLE)\n${device.address}")
-                        listAdapter.notifyDataSetChanged()
-                        dialog.setTitle("Dispositivi trovati: ${discoveredDevices.size}")
-                    }
-                }
-            }
-            override fun onScanFailed(errorCode: Int) {
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity,
-                        "Scansione BLE fallita ($errorCode)", Toast.LENGTH_SHORT).show()
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DpfRepository.dpfData.collect { d ->
+                    lastData = d
+                    render(d)
                 }
             }
         }
-
-        scanner.startScan(null, settings, bleScanCallback)
-
-        scanStopHandler.postDelayed({
-            stopDeviceScan()
-            if (dialog.isShowing && discoveredDevices.isEmpty())
-                dialog.setTitle("Nessun dispositivo trovato")
-        }, 10_000)
     }
 
-    /** Stops the BLE scan started by [showDevicePicker]. */
-    @SuppressLint("MissingPermission")
-    private fun stopDeviceScan() {
-        scanStopHandler.removeCallbacksAndMessages(null)
-        val bleAdapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        bleScanCallback?.let { bleAdapter?.bluetoothLeScanner?.stopScan(it) }
-        bleScanCallback = null
-    }
-
-    /** Starts the foreground service targeting a specific device MAC address. */
-    private fun connectToDeviceAddress(address: String) {
-        binding.tvConnectionStatus.text = getString(R.string.status_scanning)
-        val intent = Intent(this, DpfForegroundService::class.java).apply {
-            action = DpfForegroundService.ACTION_CONNECT_ADDRESS
-            putExtra(DpfForegroundService.EXTRA_DEVICE_ADDRESS, address)
-        }
-        ContextCompat.startForegroundService(this, intent)
-    }
-
-    private fun startBleService() {
-        binding.tvConnectionStatus.text = getString(R.string.status_scanning)
-        val intent = Intent(this, DpfForegroundService::class.java).apply {
-            action = DpfForegroundService.ACTION_CONNECT
-        }
-        ContextCompat.startForegroundService(this, intent)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        stopDeviceScan()
-        devicePickerDialog?.dismiss()
+    override fun onTick() {
+        renderUpdated(lastData)
+        renderRegenMessage(lastData)
     }
 
     // ═════════════════════════════════════════════════════════════════════════
-    // Permissions
+    // One-time setup
     // ═════════════════════════════════════════════════════════════════════════
 
-    private fun hasRequiredPermissions(): Boolean {
-        return requiredPermissions().all { perm ->
-            ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+    private fun configureDials() {
+        val pctZones = listOf(Zone(0f, 100f, Tone.OK), Zone(100f, 200f, Tone.WARN), Zone(200f, 320f, Tone.BAD))
+        val pctLabels = listOf(0f, 100f, 200f, 300f)
+        b.dialSoot.configure(0f, 320f, 50f, 10f, pctLabels, "SOOT", "% · MODELLO ECU", pctZones)
+        b.dialLoad.configure(0f, 320f, 50f, 10f, pctLabels, "LOAD", "% · SENSORE PRESS.", pctZones)
+        b.dialCool.configure(40f, 130f, 30f, 5f, listOf(40f, 70f, 100f, 130f), "ACQUA", "°C",
+            listOf(Zone(40f, 70f, Tone.COLD), Zone(70f, 80f, Tone.WARN), Zone(80f, 100f, Tone.OK), Zone(100f, 130f, Tone.BAD)), mini = true)
+        b.dialOil.configure(40f, 140f, 25f, 5f, listOf(40f, 90f, 140f), "OLIO", "°C",
+            listOf(Zone(40f, 110f, Tone.OK), Zone(110f, 125f, Tone.WARN), Zone(125f, 140f, Tone.BAD)), mini = true)
+        b.dialBoost.configure(0f, 2f, 0.5f, 0.1f, listOf(0f, 1f, 2f), "BOOST", "BAR",
+            emptyList(), mini = true)
+        b.dialVolt.configure(10f, 16f, 1f, 0.5f, listOf(10f, 13f, 16f), "BATT.", "VOLT",
+            listOf(Zone(10f, 12f, Tone.BAD), Zone(12f, 13.2f, Tone.WARN), Zone(13.2f, 15f, Tone.OK), Zone(15f, 16f, Tone.BAD)), mini = true)
+    }
+
+    private fun buildTelltales() {
+        TELLS.forEach { (icon, label) ->
+            val iv = ImageView(this).apply { setImageResource(icon); imageTintList = ColorStateList.valueOf(V6.OFF) }
+            val tv = TextView(this).apply {
+                text = label.uppercase()
+                textSize = 9.5f
+                letterSpacing = 0.1f
+                typeface = V6Type.medium
+                setTextColor(V6.OFF)
+                gravity = Gravity.CENTER
+            }
+            val cell = Ui.vertical(this).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(iv, LinearLayout.LayoutParams(V6.dpi(this@MainActivity, 26f), V6.dpi(this@MainActivity, 26f)))
+                addView(tv, Ui.lp(Ui.WRAP).apply { topMargin = V6.dpi(this@MainActivity, 5f) })
+            }
+            b.tellsRow.addView(cell, Ui.lp(0, Ui.WRAP, 1f))
+            tellIcons += iv
+            tellLabels += tv
         }
     }
 
-    private fun requestRequiredPermissions() {
-        permissionLauncher.launch(requiredPermissions().toTypedArray())
+    private fun buildDpfReadout() {
+        val caps = listOf("EGT in", "Soot", "Load", "EGT out")
+        caps.forEachIndexed { i, c ->
+            if (i > 0) b.dpfRead.addView(View(this).apply { setBackgroundColor(V6.LINE) },
+                LinearLayout.LayoutParams(V6.dpi(this, 1f), LinearLayout.LayoutParams.MATCH_PARENT))
+            val cap = Ui.cap(this, c).apply { textSize = 9.5f; letterSpacing = 0.1f; gravity = Gravity.CENTER }
+            val value = Ui.text(this, "--", 21f, V6.TX, V6Type.light).apply {
+                gravity = Gravity.CENTER
+                fontFeatureSettings = "tnum"
+                maxLines = 1
+            }
+            val cell = Ui.vertical(this).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(V6.dpi(context, 4f), V6.dpi(context, 10f), V6.dpi(context, 4f), V6.dpi(context, 12f))
+                addView(cap, Ui.lp())
+                addView(value, Ui.lp().apply { topMargin = V6.dpi(context, 5f) })
+            }
+            b.dpfRead.addView(cell, Ui.lp(0, Ui.WRAP, 1f))
+            readCaps[i] = cap
+            readValues[i] = value
+        }
     }
 
-    private fun requiredPermissions(): List<String> {
-        val perms = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Android 12+ — new BLE permissions
-            perms += Manifest.permission.BLUETOOTH_SCAN
-            perms += Manifest.permission.BLUETOOTH_CONNECT
-        } else {
-            // Android 6–11 — legacy BLE requires location
-            perms += Manifest.permission.BLUETOOTH
-            perms += Manifest.permission.BLUETOOTH_ADMIN
-            perms += Manifest.permission.ACCESS_FINE_LOCATION
+    private fun buildKv() {
+        fun row(key: String, first: Boolean): TextView {
+            if (!first) b.kvBox.addView(Ui.hLine(this))
+            val v = Ui.text(this, "--", 14f, V6.TX, V6Type.medium).apply { fontFeatureSettings = "tnum" }
+            b.kvBox.addView(Ui.horizontal(this).apply {
+                setPadding(V6.dpi(context, 14f), V6.dpi(context, 12f), V6.dpi(context, 14f), V6.dpi(context, 12f))
+                addView(Ui.text(context, key, 14f, V6.TX2), Ui.lp(0, Ui.WRAP, 1f))
+                addView(v, Ui.lp(Ui.WRAP))
+            })
+            return v
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Android 13+ — explicit notification permission
-            perms += Manifest.permission.POST_NOTIFICATIONS
+        kvOdo = row("Odometro ECU", true)
+        kvOil = row("Dall'ultimo cambio olio", false)
+        kvRail = row("Pressione rail", false)
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Rendering
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /** Data kept from a connection that is no longer live. */
+    private fun isStale(d: DpfData) = !d.bleConnected && d.sootPercentage >= 0f
+
+    private fun render(d: DpfData, animate: Boolean = true) {
+        if (!ready) return
+        val stale = isStale(d)
+        val running = V6.engineRunning(d) && !stale
+
+        // 1. Dials
+        dial(b.dialSoot, d.sootPercentage, V6.num(d.sootPercentage), PhoneThresholds.pct(d.sootPercentage), stale, animate)
+        dial(b.dialLoad, d.loadPercentage, V6.num(d.loadPercentage), PhoneThresholds.pct(d.loadPercentage), stale, animate)
+        dial(b.dialCool, d.coolantTempC, V6.num(d.coolantTempC), PhoneThresholds.coolant(d.coolantTempC), stale, animate)
+        dial(b.dialOil, d.oilTempC, V6.num(d.oilTempC), PhoneThresholds.oil(d.oilTempC), stale, animate)
+        val boost = V6.boostBar(d)
+        dial(b.dialBoost, boost, V6.num(boost, 2), PhoneThresholds.plain(boost), stale, animate)
+        dial(b.dialVolt, d.batteryVoltage, V6.num(d.batteryVoltage, 1),
+            PhoneThresholds.battery(d.batteryVoltage, running), stale, animate)
+        renderUpdated(d)
+
+        // 2. Telltales: lit only when something needs attention
+        val dpfTone = when {
+            d.regenStatus == RegenStatus.ACTIVE -> Tone.BAD
+            d.regenStatus == RegenStatus.WARNING || d.sootPercentage >= 100f -> Tone.WARN
+            else -> null
         }
-        return perms
+        val battTone = PhoneThresholds.battery(d.batteryVoltage, running).takeIf { it == Tone.WARN || it == Tone.BAD }
+        val oilTone = PhoneThresholds.oil(d.oilTempC).takeIf { it == Tone.WARN || it == Tone.BAD }
+        val coolTone = PhoneThresholds.coolant(d.coolantTempC).takeIf { it == Tone.BAD }
+        val tones = listOf(dpfTone, null, battTone, oilTone, coolTone)
+        tones.forEachIndexed { i, t ->
+            val c = if (t == null) V6.OFF else V6.color(t)
+            tellIcons[i].imageTintList = ColorStateList.valueOf(c)
+            tellLabels[i].setTextColor(c)
+        }
+        val lit = TELLS.indices.filter { tones[it] != null }.map { TELLS[it].second }
+        b.tvTellsCap.text = if (lit.isEmpty()) "Nessuna spia accesa · tutto regolare" else "Spie accese: " + lit.joinToString(", ")
+
+        // 3. Regen message
+        renderRegenMessage(d)
+
+        // 4. Exhaust line + DPF section
+        val egtTone = PhoneThresholds.egt(d.egtCelsius)
+        val egtOutTone = PhoneThresholds.egt(d.egtPostDpfC)
+        b.dpfSection.update(
+            d.sootPercentage, d.loadPercentage,
+            PhoneThresholds.pct(d.sootPercentage), PhoneThresholds.pct(d.loadPercentage),
+            egtTone, egtOutTone, d.egtCelsius,
+            running, d.rpmValue, stale, d.regenStatus == RegenStatus.ACTIVE)
+        b.tvExhHint.text = when {
+            stale -> "dati fermi"
+            !running -> "motore spento"
+            d.regenStatus == RegenStatus.ACTIVE -> "combustione soot in corso"
+            else -> "flusso gas · ${V6.num(d.rpmValue)} giri"
+        }
+        val dpTone = PhoneThresholds.deltaP(d.dpfDeltaPressureKpa)
+        b.tvDpH.text = "ΔP ${V6.num(d.dpfDeltaPressureKpa, 2)} kPa"
+        b.tvDpH.setTextColor(when {
+            stale || dpTone == Tone.MUTED -> V6.STALE
+            dpTone == Tone.OK -> V6.BLUE
+            else -> V6.color(dpTone)
+        })
+        readout(0, V6.num(d.egtCelsius), "°C", egtTone, stale)
+        readout(1, V6.num(d.sootPercentage), "%", PhoneThresholds.pct(d.sootPercentage), stale)
+        readout(2, V6.num(d.loadPercentage), "%", PhoneThresholds.pct(d.loadPercentage), stale)
+        readout(3, V6.num(d.egtPostDpfC), "°C", egtOutTone, stale)
+        b.tvNextRegen.text = if (d.kmSinceLastRegen >= 0L) "~${V6.num(d.kmSinceLastRegen)} km" else "--"
+        b.tvNextRegen.setTextColor(if (stale) V6.STALE else V6.TX)
+
+        // 6. Key values
+        kv(kvOdo, if (d.odometerKm > 0L) "${V6.num(d.odometerKm)} km" else "--", stale)
+        kv(kvOil, if (d.kmSinceOilChange >= 0L) "${V6.num(d.kmSinceOilChange)} km" else "--", stale)
+        val rail = V6.railBar(d)
+        kv(kvRail, if (rail >= 0f) "${V6.num(rail)} bar" else "--", stale)
+    }
+
+    private fun dial(v: DialView, value: Float, text: String, tone: Tone, stale: Boolean, animate: Boolean) {
+        val has = value >= 0f
+        v.setValue(if (has) value else null, if (has) text else "--", if (stale || !has) Tone.MUTED else tone, animate)
+    }
+
+    private fun readout(i: Int, value: String, unit: String, tone: Tone, stale: Boolean) {
+        val tv = readValues[i] ?: return
+        val color = when {
+            stale || value == "--" -> V6.STALE
+            tone == Tone.WARN || tone == Tone.BAD -> V6.color(tone)
+            else -> V6.TX
+        }
+        val s = SpannableStringBuilder(value)
+        if (value != "--") {
+            val start = s.length
+            s.append(" ").append(unit)
+            s.setSpan(RelativeSizeSpan(0.5f), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(ForegroundColorSpan(V6.TX3), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        tv.text = s
+        tv.setTextColor(color)
+    }
+
+    private fun kv(tv: TextView, text: String, stale: Boolean) {
+        tv.text = text
+        tv.setTextColor(if (stale || text == "--") V6.STALE else V6.TX)
+    }
+
+    private fun renderUpdated(d: DpfData) {
+        val now = System.currentTimeMillis()
+        b.tvUpdated.text = when {
+            d.bleConnected -> "aggiornato " + ConnUi.ago(LiveHistory.lastLiveAtMs.takeIf { it > 0 } ?: now, now).let {
+                if (it == "adesso") "ora" else it
+            }
+            isStale(d) && LiveHistory.lastLiveAtMs > 0 -> "dati non aggiornati · " + ConnUi.ago(LiveHistory.lastLiveAtMs, now)
+            isStale(d) -> "dati non aggiornati"
+            else -> "in attesa del dongle"
+        }
+    }
+
+    private fun renderRegenMessage(d: DpfData) {
+        val (tone, title, sub) = when (d.regenStatus) {
+            RegenStatus.INACTIVE -> Triple(Tone.OK, "Inattiva", "Puoi spegnere il motore")
+            RegenStatus.WARNING -> Triple(Tone.WARN, "Possibile rigenerazione", "Non spegnere il motore")
+            RegenStatus.ACTIVE -> Triple(Tone.BAD, "Rigenerazione in corso", "Non spegnere il motore")
+            RegenStatus.COMPLETED -> Triple(Tone.OK, "Completata", "Puoi spegnere il motore")
+        }
+        val noData = !d.bleConnected && d.sootPercentage < 0f
+        val shownTone = if (noData) Tone.MUTED else tone
+        val c = if (noData) V6.TX3 else V6.color(tone)
+        if (b.msgBox.tag != shownTone) {
+            b.msgBox.tag = shownTone
+            b.msgBox.background = msgBackground(shownTone)
+        }
+        b.ivMsgIcon.imageTintList = ColorStateList.valueOf(c)
+        b.tvMsgTitle.text = if (noData) "Nessun dato" else title
+        b.tvMsgSub.text = if (noData) "Collega il dongle per leggere lo stato del filtro" else sub
+
+        val r: Pair<String, String>? = if (noData) null else when (d.regenStatus) {
+            RegenStatus.ACTIVE -> LiveHistory.regenActiveSinceMs?.let { since ->
+                val s = ((System.currentTimeMillis() - since) / 1000L).coerceAtLeast(0L)
+                String.format(Locale.ITALY, "%02d:%02d", s / 60, s % 60) to "durata"
+            }
+            RegenStatus.WARNING ->
+                if (d.egtCelsius >= 0f) "${V6.num(d.egtCelsius)}°" to "EGT ingresso" else null
+            RegenStatus.COMPLETED -> LiveHistory.lastRegenSootDrop?.let { drop -> "−${V6.num(drop)}" to "punti soot" }
+            RegenStatus.INACTIVE -> null
+        }
+        b.msgRight.visibility = if (r == null) View.GONE else View.VISIBLE
+        if (r != null) { b.tvMsgRight.text = r.first; b.tvMsgRightCap.text = r.second }
+    }
+
+    /** Panel with a 3 dp coloured left edge and a light tint of the same colour (.msg). */
+    private fun msgBackground(tone: Tone): Drawable {
+        val r = V6.dp(this, 10f)
+        val fill = if (tone == Tone.MUTED) V6.P2 else ColorUtils.compositeColors(V6.tint(tone), V6.P2)
+        val edge = if (tone == Tone.MUTED) V6.LINE2 else V6.color(tone)
+        val base = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(fill)
+            setStroke(V6.dpi(this@MainActivity, 1f), V6.LINE)
+        }
+        val bar = GradientDrawable().apply {
+            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+            setColor(edge)
+        }
+        return LayerDrawable(arrayOf<Drawable>(base, bar)).apply {
+            setLayerWidth(1, V6.dpi(this@MainActivity, 3f))
+            setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+        }
     }
 }

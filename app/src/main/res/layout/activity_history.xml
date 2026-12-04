@@ -1,222 +1,208 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    v6 "Storico": stats, export, soot before / after chart, DPF health,
+    regeneration sessions (rows built by HistoryActivity).
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/background">
 
-    <!-- ── Tab bar (shared across all screens) ──────────────────────────── -->
-    <include layout="@layout/layout_tab_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
+    <include layout="@layout/layout_tab_bar"/>
+    <include layout="@layout/layout_conn_strip"/>
 
-    <!-- ── Body content (slides during tab transitions) ─────────────────── -->
-    <LinearLayout
+    <ScrollView
         android:id="@+id/contentBody"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical">
-
-    <!-- ── Mock data banner — visible only when showing demo sessions ────── -->
-    <TextView
-        android:id="@+id/tvMockBanner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="👁  DATI DI ESEMPIO — nessuna rigenerazione reale ancora registrata"
-        android:textColor="#000000"
-        android:textSize="11sp"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:paddingVertical="8dp"
-        android:paddingHorizontal="16dp"
-        android:background="#FFFF9F0A"
-        android:visibility="gone"/>
-
-    <!-- ── Stats bar ────────────────────────────────────────────────────── -->
-    <LinearLayout
-        android:id="@+id/layoutStats"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="12dp"
-        android:gravity="center_vertical">
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-            <TextView android:id="@+id/tvTotalRegens"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0" android:textSize="22sp" android:textStyle="bold"
-                android:textColor="#4F8EF7"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="TOTALI" android:textSize="9sp" android:textColor="@color/text_secondary"/>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-            <TextView android:id="@+id/tvCompleted"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0" android:textSize="22sp" android:textStyle="bold"
-                android:textColor="#34C759"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="COMPLET." android:textSize="9sp" android:textColor="@color/text_secondary"/>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-            <TextView android:id="@+id/tvAvgDuration"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textSize="22sp" android:textStyle="bold"
-                android:textColor="@color/text_primary"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="DURATA" android:textSize="9sp" android:textColor="@color/text_secondary"/>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical" android:gravity="center">
-            <TextView android:id="@+id/tvAvgSootReduction"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="—" android:textSize="22sp" android:textStyle="bold"
-                android:textColor="#34C759"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="SOOT MED." android:textSize="9sp" android:textColor="@color/text_secondary"/>
-        </LinearLayout>
-
-    </LinearLayout>
-
-    <!-- ── DPF health: average distance between regens ──────────────────── -->
-    <TextView
-        android:id="@+id/tvRegenInterval"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp"
-        android:gravity="center"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="8dp"
-        android:visibility="gone"/>
-
-    <!-- ── Export button ────────────────────────────────────────────────── -->
-    <Button
-        android:id="@+id/btnExport"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="8dp"
-        android:text="📄  Esporta report per meccanico"
-        android:textSize="13sp"
-        android:textColor="#4F8EF7"
-        android:backgroundTint="@android:color/transparent"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"/>
-
-    <!-- ── Soot history bar chart (visible only when sessions exist) ──────── -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/cardSootChart"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="8dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="@color/card_background"
-        app:cardCornerRadius="14dp"
-        app:cardElevation="0dp"
-        xmlns:app="http://schemas.android.com/apk/res-auto">
+        android:fillViewport="true"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="20dp"
+            android:showDividers="middle"
+            android:divider="@drawable/space_10">
 
+            <!-- Shown only while the database is empty -->
             <TextView
+                android:id="@+id/tvMockBanner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="SOOT PRIMA / DOPO REGEN"
+                android:background="@drawable/bg_card"
+                android:padding="13dp"
+                android:text="Nessuna rigenerazione registrata finora. Qui sotto un esempio di come appariranno: i dati veri arrivano da soli con il dongle collegato durante la guida."
+                android:textSize="12.5sp"
+                android:lineSpacingMultiplier="1.2"
                 android:textColor="@color/text_secondary"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.12"
-                android:layout_marginBottom="8dp"/>
+                android:visibility="gone"/>
 
-            <com.github.mikephil.charting.charts.BarChart
-                android:id="@+id/chartSootHistory"
+            <!-- Stats -->
+            <LinearLayout
+                android:id="@+id/layoutStats"
                 android:layout_width="match_parent"
-                android:layout_height="160dp"/>
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:background="@drawable/bg_card"/>
 
-            <!-- Legend -->
+            <!-- Export -->
+            <LinearLayout
+                android:id="@+id/btnExport"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:background="@drawable/bg_btn_outline"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="Esporta report per il meccanico">
+                <ImageView
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_marginEnd="8dp"
+                    android:src="@drawable/ic_v6_file"
+                    android:importantForAccessibility="no"
+                    app:tint="@color/text_primary"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Esporta report per il meccanico"
+                    android:textSize="13.5sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/text_primary"/>
+            </LinearLayout>
+
+            <!-- Soot before / after -->
+            <LinearLayout
+                android:id="@+id/cardSootChart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card">
+
+                <LinearLayout style="@style/V6.PanelHead">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Soot prima / dopo la rigenerazione"/>
+                    <TextView
+                        style="@style/V6.Note"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="%"/>
+                </LinearLayout>
+
+                <com.example.fordfocusdpfscan.ui.v6.BeforeAfterChartView
+                    android:id="@+id/chartBeforeAfter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="Soot prima e dopo ogni rigenerazione"/>
+
+                <LinearLayout
+                    android:id="@+id/legend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="12dp"/>
+            </LinearLayout>
+
+            <!-- DPF health -->
+            <LinearLayout
+                android:id="@+id/cardHealth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_card"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="13dp"
+                android:paddingBottom="13dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        style="@style/V6.Cap"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Salute DPF · media tra le regen"/>
+                    <TextView
+                        android:id="@+id/tvRegenInterval"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="--"
+                        android:textSize="24sp"
+                        android:fontFamily="sans-serif-light"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="@color/text_primary"/>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHealthTag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp"
+                    android:textAllCaps="true"
+                    android:textSize="10.5sp"
+                    android:letterSpacing="0.08"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"/>
+            </LinearLayout>
+
+            <!-- Sessions -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_marginTop="6dp">
-
-                <View
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="#FF3B30"
-                    android:layout_marginEnd="4dp"/>
+                android:gravity="center_vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:paddingTop="10dp">
                 <TextView
+                    style="@style/V6.Cap"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Sessioni"/>
+                <TextView
+                    android:id="@+id/tvSessionsSub"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Prima"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="10sp"
-                    android:layout_marginEnd="16dp"/>
-
-                <View
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:background="#00C853"
-                    android:layout_marginEnd="4dp"/>
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Dopo"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="10sp"/>
-
+                    android:textSize="11sp"
+                    android:textColor="@color/text_tertiary"/>
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/sessionsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card"/>
+
         </LinearLayout>
-    </androidx.cardview.widget.CardView>
+    </ScrollView>
 
-    <!-- ── Empty state ───────────────────────────────────────────────────── -->
-    <LinearLayout
-        android:id="@+id/viewEmptyState"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:padding="32dp"
-        android:visibility="gone">
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="📋" android:textSize="48sp" android:layout_marginBottom="12dp"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Nessuna rigenerazione registrata"
-            android:textColor="@color/text_primary" android:textSize="16sp"
-            android:textStyle="bold" android:gravity="center" android:layout_marginBottom="8dp"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Lo storico si popola automaticamente quando l'app rileva una rigenerazione attiva del DPF."
-            android:textColor="@color/text_secondary" android:textSize="13sp"
-            android:gravity="center" android:lineSpacingMultiplier="1.4"/>
-    </LinearLayout>
-
-    <!-- ── Sessions list ─────────────────────────────────────────────────── -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvSessions"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="16dp"/>
-
-    </LinearLayout><!-- end contentBody -->
-
-    <!-- ── Footer (shared) ──────────────────────────────────────────────── -->
-    <include layout="@layout/layout_footer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
-
+    <include layout="@layout/layout_bottom_nav"/>
 </LinearLayout>

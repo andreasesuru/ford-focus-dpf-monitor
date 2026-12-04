@@ -30,6 +30,9 @@ class RegenHistoryRepository(context: Context) {
     /** Live list of all sessions, newest first. Observed by HistoryActivity. */
     val sessions: Flow<List<RegenSession>> = dao.getAllSessions()
 
+    /** Samples recorded during one session, oldest first (Storico session chart). */
+    suspend fun dataPoints(sessionId: Long): List<RegenDataPoint> = dao.getDataPointsForSession(sessionId)
+
     // ── Active session state ──────────────────────────────────────────────────
     private var currentSessionId: Long? = null
     private var sessionStartTime: Long  = 0L

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v6 line icon (generated from the approved prototype). White strokes: tint at runtime. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4.6,8h14.8a1.6,1.6 0 0,1 1.6,1.6v6.8a1.6,1.6 0 0,1 -1.6,1.6h-14.8a1.6,1.6 0 0,1 -1.6,-1.6v-6.8a1.6,1.6 0 0,1 1.6,-1.6z"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M7,8V5.8M17,8V5.8M7.4,13h3.2M9,11.4v3.2M14,13h3.4"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

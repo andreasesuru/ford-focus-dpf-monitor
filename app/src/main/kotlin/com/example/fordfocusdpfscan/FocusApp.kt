@@ -6,6 +6,7 @@ import com.example.fordfocusdpfscan.car.NotificationHelper
 import com.example.fordfocusdpfscan.data.DpfRepository
 import com.example.fordfocusdpfscan.data.RegenHistoryRepository
 import com.example.fordfocusdpfscan.ui.SystemBarInsets
+import com.example.fordfocusdpfscan.ui.v6.LiveHistory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +37,9 @@ class FocusApp : Application() {
         // Initialise the data repository with the application context
         // so it can access SharedPreferences for last-regen / last-service km
         DpfRepository.init(this)
+
+        // Last 5 minutes of live values for the v6 Diagnosi charts and sparklines.
+        LiveHistory.start()
 
         // Create notification channels — must happen before any notification is posted
         NotificationHelper.createChannels(this)

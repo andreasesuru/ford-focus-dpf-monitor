@@ -1,319 +1,273 @@
 package com.example.fordfocusdpfscan.ui
 
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.fordfocusdpfscan.R
+import com.example.fordfocusdpfscan.car.Tone
 import com.example.fordfocusdpfscan.data.DpfData
 import com.example.fordfocusdpfscan.data.DpfRepository
-import kotlinx.coroutines.flow.collectLatest
+import com.example.fordfocusdpfscan.ui.v6.LiveHistory
+import com.example.fordfocusdpfscan.ui.v6.LiveHistory.Key
+import com.example.fordfocusdpfscan.ui.v6.PhoneThresholds
+import com.example.fordfocusdpfscan.ui.v6.SparklineView
+import com.example.fordfocusdpfscan.ui.v6.TrendChartView
+import com.example.fordfocusdpfscan.ui.v6.Ui
+import com.example.fordfocusdpfscan.ui.v6.V6
+import com.example.fordfocusdpfscan.ui.v6.V6Type
 import kotlinx.coroutines.launch
 
-// ─── Note on connection banner ────────────────────────────────────────────────
-// activity_diagnostica.xml contains a tvNotConnectedBanner TextView (id:
-// tvNotConnectedBanner) that is VISIBLE when BLE is disconnected and GONE once
-// data starts arriving.  This avoids the confusing "all dashes" empty state.
-// ─────────────────────────────────────────────────────────────────────────────
-
 // ═══════════════════════════════════════════════════════════════════════════════
-// DiagnosticaActivity.kt — "📡 Diagnostica" tab.
+// DiagnosticaActivity.kt — v6 "Diagnosi" tab.
 //
-// Displays live engine sensor data from the OBD2 dongle in a grid layout.
-// Observes DpfRepository.dpfData and updates all cells in real-time.
-//
-// Cell layout: each `<include layout="@layout/item_diag_cell">` has:
-//   tvCellLabel  — sensor name (uppercase, muted)
-//   tvCellValue  — live numeric value (large bold)
-//   tvCellUnit   — unit string (small, muted)
-//   tvCellPid    — PID reference (tiny, hint color)
+//   Trend panel   last 5 minutes of one series (Soot / EGT in / ΔP / Giri) with
+//                 its threshold, from LiveHistory (sampled every 2 s app-wide)
+//   Sections      Filtro antiparticolato, Motore, Alimentazione: one row per
+//                 live value with a short "what is normal" hint, a sparkline
+//                 of the same 5 minutes, the value and a status square
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class DiagnosticaActivity : BaseTabActivity() {
 
     override val tabIndex = 1
 
-    // ── Cell handle ──────────────────────────────────────────────────────────
-    private inner class Cell(root: View) {
-        val label: TextView = root.findViewById(R.id.tvCellLabel)
-        val value: TextView = root.findViewById(R.id.tvCellValue)
-        val unit:  TextView = root.findViewById(R.id.tvCellUnit)
-        val hint:  TextView = root.findViewById(R.id.tvCellHint)
-        val bar:   View     = root.findViewById(R.id.vCellStatusBar)
+    private class Series(val name: String, val key: Key, val unit: String, val decimals: Int,
+                         val lo: Float, val hi: Float, val color: Int, val threshold: Float?)
 
-        fun setup(labelText: String, unitText: String, hintText: String) {
-            label.text = labelText
-            unit.text  = unitText
-            hint.text  = hintText
-            value.text = "—"
-            bar.setBackgroundColor(0xFF1E2A3A.toInt())   // default muted
-        }
+    private class Param(
+        val name: String, val key: Key, val unit: String, val decimals: Int, val hint: String,
+        /** Smallest vertical span of the sparkline, so noise does not look like a trend. */
+        val minSpan: Float,
+        val value: (DpfData) -> Float,
+        val tone: (DpfData, Float) -> Tone
+    )
 
-        fun set(v: Float, decimals: Int = 0, pendingText: String = "—") {
-            value.text = if (v < 0f) pendingText
-                         else "%.${decimals}f".format(v)
-        }
+    private class Row(val p: Param, val spark: SparklineView, val value: TextView, val square: View)
 
-        fun setLong(v: Long, pendingText: String = "—") {
-            value.text = if (v < 0L) pendingText else "%,d".format(v)
-        }
+    private val series = listOf(
+        Series("Soot", Key.SOOT, "%", 0, 0f, 320f, V6.OK, 100f),
+        Series("EGT in", Key.EGT, "°C", 0, 0f, 700f, V6.WARN, 550f),
+        Series("ΔP", Key.DP, "kPa", 2, 0f, 20f, V6.BLUE, 8f),
+        Series("Giri", Key.RPM, "rpm", 0, 0f, 4000f, 0xFFB9C2CD.toInt(), null)
+    )
 
-        /** Colors both the value text and the bottom status bar. */
-        fun setColor(color: Int) {
-            value.setTextColor(color)
-            bar.setBackgroundColor(color)
-        }
+    private val sections: List<Triple<String, String, List<Param>>> = listOf(
+        Triple("Filtro antiparticolato", "valori live ECU", listOf(
+            Param("Soot", Key.SOOT, "%", 0, "modello ECU · rigenera a 100", 10f, { it.sootPercentage }) { _, v -> PhoneThresholds.pct(v) },
+            Param("Load", Key.LOAD, "%", 0, "sensore pressione · rigenera a 100", 10f, { it.loadPercentage }) { _, v -> PhoneThresholds.pct(v) },
+            Param("Pressione differenziale", Key.DP, "kPa", 2, "idle ~0 · marcia 5–15", 2f, { it.dpfDeltaPressureKpa }) { _, v -> PhoneThresholds.deltaP(v) },
+            Param("EGT ingresso", Key.EGT, "°C", 0, "normale < 500 · regen 600–700", 40f, { it.egtCelsius }) { _, v -> PhoneThresholds.egt(v) },
+            Param("EGT uscita", Key.EGT_OUT, "°C", 0, "normale < 500", 40f, { it.egtPostDpfC }) { _, v -> PhoneThresholds.egt(v) }
+        )),
+        Triple("Motore", "OBD2 in tempo reale", listOf(
+            Param("Regime", Key.RPM, "giri", 0, "minimo ~800 · normale 1.000–3.000", 400f, { it.rpmValue }) { _, v -> PhoneThresholds.plain(v) },
+            Param("Velocità", Key.SPEED, "km/h", 0, "", 20f, { it.speedKmh }) { _, v -> PhoneThresholds.plain(v) },
+            Param("Carico motore", Key.ELOAD, "%", 0, "normale < 60 · alto > 85", 20f, { it.engineLoadPct }) { _, v -> PhoneThresholds.engineLoad(v) },
+            Param("Boost", Key.BOOST, "bar", 2, "normale 0–1,5", 0.4f, { V6.boostBar(it) }) { _, v -> PhoneThresholds.plain(v) },
+            Param("Refrigerante", Key.COOL, "°C", 0, "freddo < 70 · ok 80–100 · alto > 100", 8f, { it.coolantTempC }) { _, v -> PhoneThresholds.coolant(v) },
+            Param("Olio motore", Key.OIL, "°C", 0, "a caldo 90–110", 8f, { it.oilTempC }) { _, v -> PhoneThresholds.oil(v) }
+        )),
+        Triple("Alimentazione", "batteria, rail, aspirazione", listOf(
+            Param("Tensione batteria", Key.VOLT, "V", 1, "motore acceso 13,8–14,4", 0.6f, { it.batteryVoltage }) { d, v ->
+                PhoneThresholds.battery(v, V6.engineRunning(d))
+            },
+            Param("Pressione rail", Key.RAIL, "bar", 0, "idle ~290 · 1.600 giri ~410", 100f, { V6.railBar(it) }) { _, v -> PhoneThresholds.plain(v) },
+            Param("Aria aspirata", Key.IAT, "°C", 0, "", 6f, { it.intakeAirTempC }) { _, v ->
+                if (v == -1f) Tone.MUTED else Tone.INFO
+            }
+        ))
+    )
+
+    private lateinit var trendChart: TrendChartView
+    private lateinit var trendValue: TextView
+    private val chips = mutableListOf<TextView>()
+    private val rows = mutableListOf<Row>()
+    private var lastData = DpfData()
+
+    companion object {
+        /** Selected trend series, kept across tab switches. */
+        private var selected = 0
     }
-
-    // ── Cell references (bound after setContentView) ──────────────────────────
-    // DPF Avanzato
-    private lateinit var cSoot:     Cell
-    private lateinit var cLoad:     Cell
-    private lateinit var cDeltaP:   Cell
-    private lateinit var cEgtPre:   Cell
-    private lateinit var cEgtPost:  Cell
-    // Motore Live
-    private lateinit var cRpm:      Cell
-    private lateinit var cSpeed:    Cell
-    private lateinit var cEngLoad:  Cell
-    private lateinit var cBoost:    Cell
-    private lateinit var cCoolant:  Cell
-    // Alimentazione / Elettrico
-    private lateinit var cBattery:   Cell
-    private lateinit var cRail:      Cell
-    private lateinit var cIntakeAir: Cell
-    // Distanze
-    private lateinit var cKmRegen:  Cell
-    private lateinit var cKmOil:    Cell
-    private lateinit var cOdometer: Cell
-
-    // ── Connection banner ─────────────────────────────────────────────────────
-    private lateinit var notConnectedBanner: View
-
-    // ── Colors ────────────────────────────────────────────────────────────────
-    private val colorPrimary by lazy  { getColor(R.color.text_primary)  }
-    private val colorOk      by lazy  { 0xFF34C759.toInt() }   // green
-    private val colorWarn    by lazy  { 0xFFFF9F0A.toInt() }   // amber
-    private val colorDanger  by lazy  { 0xFFFF3B30.toInt() }   // red
-    private val colorMuted   by lazy  { getColor(R.color.text_secondary) }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // Lifecycle
-    // ═════════════════════════════════════════════════════════════════════════
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_diagnostica)
-        notConnectedBanner = findViewById(R.id.tvNotConnectedBanner)
-        bindCells()
-        setupLabels()
-        observeData()
-    }
+        trendChart = findViewById(R.id.trendChart)
+        trendValue = findViewById(R.id.tvTrendValue)
+        buildChips(findViewById(R.id.trendChips))
+        buildSections(findViewById(R.id.diagBody))
 
-    // ═════════════════════════════════════════════════════════════════════════
-    // Cell binding
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun bindCells() {
-        cSoot     = Cell(findViewById(R.id.cellSoot))
-        cLoad     = Cell(findViewById(R.id.cellLoad))
-        cDeltaP   = Cell(findViewById(R.id.cellDeltaP))
-        cEgtPre   = Cell(findViewById(R.id.cellEgtPre))
-        cEgtPost  = Cell(findViewById(R.id.cellEgtPost))
-
-        cRpm      = Cell(findViewById(R.id.cellRpm))
-        cSpeed    = Cell(findViewById(R.id.cellSpeed))
-        cEngLoad  = Cell(findViewById(R.id.cellEngineLoad))
-        cBoost    = Cell(findViewById(R.id.cellBoost))
-        cCoolant  = Cell(findViewById(R.id.cellCoolant))
-
-        cBattery   = Cell(findViewById(R.id.cellBattery))
-        cRail      = Cell(findViewById(R.id.cellRail))
-        cIntakeAir = Cell(findViewById(R.id.cellIntakeAir))
-
-        cKmRegen  = Cell(findViewById(R.id.cellKmRegen))
-        cKmOil    = Cell(findViewById(R.id.cellKmOil))
-        cOdometer = Cell(findViewById(R.id.cellOdometer))
-    }
-
-    private fun setupLabels() {
-        cSoot    .setup("SOOT",          "%",    "normale < 50% · critico > 80%")
-        cLoad    .setup("LOAD DPF",      "%",    "normale < 50% · critico > 80%")
-        cDeltaP  .setup("DELTA P",       "kPa",  "idle ~0 · marcia 5-15 kPa")
-        cEgtPre  .setup("EGT INGRESSO",  "°C",   "normale < 500°C · regen 600-700°C")
-        cEgtPost .setup("EGT USCITA",    "°C",   "secondo sensore EGT di scarico")
-
-        cRpm    .setup("RPM",            "rpm",  "minimo ~800 · normale 1.000-3.000")
-        cSpeed  .setup("VELOCITÀ",       "km/h", "")
-        cEngLoad.setup("CARICO MOTORE",  "%",    "normale < 60% · alto > 85%")
-        cBoost  .setup("BOOST",          "bar",  "normale 0-1,5 bar")
-        cCoolant.setup("REFRIGERANTE",   "°C",   "ottimale 70-110°C")
-
-        cBattery  .setup("BATTERIA",       "V",   "acceso 13,8-14,4 V · debole < 12 V")
-        cRail     .setup("PRESSIONE RAIL", "bar", "minimo ~250 · pieno carico ~1.600")
-        cIntakeAir.setup("TEMP ARIA",      "°C",  "aria aspirata al collettore")
-
-        cKmRegen .setup("KM ALLA REGEN", "km",   "stima ECU · scende guidando · ~0 = regen vicina")
-        cKmOil   .setup("KM TAGLIANDO",  "km",   "cambio olio ogni 10-12.000 km")
-        cOdometer.setup("ODOMETRO",      "km",   "chilometri totali dalla ECU")
-    }
-
-    // ═════════════════════════════════════════════════════════════════════════
-    // Data observation
-    // ═════════════════════════════════════════════════════════════════════════
-
-    private fun observeData() {
+        lastData = DpfRepository.dpfData.value
+        renderAll(lastData)
         lifecycleScope.launch {
-            DpfRepository.dpfData.collectLatest { data ->
-                notConnectedBanner.visibility =
-                    if (data.bleConnected) View.GONE else View.VISIBLE
-                updateDpfSection(data)
-                updateEngineSection(data)
-                updateElectricalSection(data)
-                updateDistanceSection(data)
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DpfRepository.dpfData.collect { d ->
+                    lastData = d
+                    renderValues(d)
+                }
             }
         }
     }
 
-    private fun updateDpfSection(d: DpfData) {
-        // Soot %
-        cSoot.set(d.sootPercentage, 0)
-        cSoot.setColor(when {
-            d.sootPercentage < 0f   -> colorMuted
-            d.sootPercentage < 50f  -> colorOk
-            d.sootPercentage < 80f  -> colorWarn
-            else                    -> colorDanger
-        })
+    /** Charts follow the 2 s history; refreshing them every second is plenty. */
+    override fun onTick() = renderCharts(lastData)
 
-        // Load %
-        cLoad.set(d.loadPercentage, 0)
-        cLoad.setColor(when {
-            d.loadPercentage < 0f   -> colorMuted
-            d.loadPercentage < 50f  -> colorOk
-            d.loadPercentage < 80f  -> colorWarn
-            else                    -> colorDanger
-        })
+    // ═════════════════════════════════════════════════════════════════════════
+    // Building
+    // ═════════════════════════════════════════════════════════════════════════
 
-        // Delta P
-        cDeltaP.set(d.dpfDeltaPressureKpa, 1)
-        cDeltaP.setColor(when {
-            d.dpfDeltaPressureKpa < 0f   -> colorMuted
-            d.dpfDeltaPressureKpa < 5f   -> colorOk
-            d.dpfDeltaPressureKpa < 15f  -> colorWarn
-            else                         -> colorDanger
-        })
-
-        // EGT pre-DPF
-        cEgtPre.set(d.egtCelsius, 0)
-        cEgtPre.setColor(when {
-            d.egtCelsius < 0f    -> colorMuted
-            d.egtCelsius < 500f  -> colorOk
-            d.egtCelsius < 700f  -> colorWarn
-            else                 -> colorDanger
-        })
-
-        // EGT post-DPF
-        cEgtPost.set(d.egtPostDpfC, 0)
-        cEgtPost.setColor(when {
-            d.egtPostDpfC < 0f   -> colorMuted
-            d.egtPostDpfC < 500f -> colorOk
-            d.egtPostDpfC < 700f -> colorWarn
-            else                 -> colorDanger
-        })
-
-    }
-
-    private fun updateEngineSection(d: DpfData) {
-        // RPM
-        cRpm.set(d.rpmValue, 0)
-        cRpm.setColor(if (d.rpmValue < 0f) colorMuted else colorPrimary)
-
-        // Speed
-        cSpeed.set(d.speedKmh, 0)
-        cSpeed.setColor(if (d.speedKmh < 0f) colorMuted else colorPrimary)
-
-        // Engine load %
-        cEngLoad.set(d.engineLoadPct, 0)
-        cEngLoad.setColor(when {
-            d.engineLoadPct < 0f   -> colorMuted
-            d.engineLoadPct < 60f  -> colorOk
-            d.engineLoadPct < 85f  -> colorWarn
-            else                   -> colorDanger
-        })
-
-        // Boost: MAP (absolute) - baro = relative boost in kPa → bar
-        if (d.intakeMapKpa >= 0f) {
-            val baro  = if (d.baroKpa > 0f) d.baroKpa else 101f   // default 1 atm
-            val boost = (d.intakeMapKpa - baro) / 100f             // kPa → bar
-            cBoost.value.text = "%.2f".format(boost.coerceAtLeast(0f))
-            cBoost.setColor(when {
-                boost < 0.3f  -> colorOk
-                boost < 1.5f  -> colorOk
-                boost < 2.0f  -> colorWarn
-                else          -> colorDanger
-            })
-        } else {
-            cBoost.value.text = "—"
-            cBoost.setColor(colorMuted)
+    private fun buildChips(container: LinearLayout) {
+        series.forEachIndexed { i, s ->
+            val chip = Ui.text(this, s.name, 12f, V6.TX2, V6Type.medium).apply {
+                setPadding(V6.dpi(context, 11f), V6.dpi(context, 6f), V6.dpi(context, 11f), V6.dpi(context, 6f))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    selected = i
+                    styleChips()
+                    renderCharts(lastData)
+                    renderTrendValue(lastData)
+                }
+            }
+            container.addView(chip, Ui.lp(Ui.WRAP).apply { if (i > 0) marginStart = V6.dpi(this@DiagnosticaActivity, 6f) })
+            chips += chip
         }
-
-        // Coolant
-        cCoolant.set(d.coolantTempC, 0)
-        cCoolant.setColor(when {
-            d.coolantTempC < 0f   -> colorMuted
-            d.coolantTempC < 70f  -> colorWarn   // engine cold
-            d.coolantTempC < 110f -> colorOk
-            else                  -> colorDanger
-        })
-
+        styleChips()
     }
 
-    private fun updateElectricalSection(d: DpfData) {
-        // Battery / charging voltage
-        cBattery.set(d.batteryVoltage, 1)
-        cBattery.setColor(when {
-            d.batteryVoltage < 0f     -> colorMuted
-            d.batteryVoltage < 12.0f  -> colorDanger   // scarica / non in carica
-            d.batteryVoltage < 13.0f  -> colorWarn
-            d.batteryVoltage <= 15.0f -> colorOk
-            else                      -> colorWarn      // sovraccarica
-        })
-
-        // Fuel rail pressure — stored in kPa, shown in bar
-        if (d.fuelRailPressureKpa >= 0f) {
-            cRail.value.text = "%.0f".format(d.fuelRailPressureKpa / 100f)
-            cRail.setColor(colorPrimary)
-        } else {
-            cRail.value.text = "—"
-            cRail.setColor(colorMuted)
+    private fun styleChips() {
+        chips.forEachIndexed { i, c ->
+            val on = i == selected
+            c.setBackgroundResource(if (on) R.drawable.bg_seg_chip_on else R.drawable.bg_seg_chip)
+            c.setTextColor(if (on) 0xFFFFFFFF.toInt() else V6.TX2)
         }
-
-        // Intake air temperature
-        cIntakeAir.set(d.intakeAirTempC, 0)
-        cIntakeAir.setColor(if (d.intakeAirTempC < 0f) colorMuted else colorPrimary)
     }
 
-    private fun updateDistanceSection(d: DpfData) {
-        // 22 050B is a live ECU countdown toward the next regen (falls as you drive,
-        // resets up after a regen) — so low = regen imminent, not "overdue".
-        cKmRegen.setLong(d.kmSinceLastRegen)
-        cKmRegen.setColor(when {
-            d.kmSinceLastRegen < 0L   -> colorMuted
-            d.kmSinceLastRegen < 50L  -> colorWarn   // regen imminente
-            else                      -> colorOk
-        })
+    private fun buildSections(body: LinearLayout) {
+        for ((title, sub, params) in sections) {
+            body.addView(Ui.horizontal(this).apply {
+                setPadding(V6.dpi(context, 2f), 0, V6.dpi(context, 2f), 0)
+                addView(Ui.cap(context, title), Ui.lp(0, Ui.WRAP, 1f))
+                addView(Ui.text(context, sub, 11f, V6.TX3), Ui.lp(Ui.WRAP))
+            }, Ui.lp().apply { topMargin = V6.dpi(this@DiagnosticaActivity, 20f); bottomMargin = V6.dpi(this@DiagnosticaActivity, 8f) })
 
-        cKmOil.setLong(d.kmSinceOilChange)
-        cKmOil.setColor(when {
-            d.kmSinceOilChange < 0L     -> colorMuted
-            d.kmSinceOilChange < 9000L  -> colorOk
-            d.kmSinceOilChange < 11000L -> colorWarn   // 9k–11k: avviso imminente
-            else                        -> colorDanger  // >11k: scaduto
-        })
-
-        cOdometer.setLong(d.odometerKm)
-        cOdometer.setColor(if (d.odometerKm < 0L) colorMuted else colorPrimary)
+            val panel = Ui.vertical(this).apply { setBackgroundResource(R.drawable.bg_card) }
+            params.forEachIndexed { i, p ->
+                if (i > 0) panel.addView(Ui.hLine(this))
+                panel.addView(buildRow(p))
+            }
+            body.addView(panel)
+        }
     }
 
-    // Tab bar highlighting + click listeners are handled centrally by BaseTabActivity.
+    private fun buildRow(p: Param): View {
+        val ctx = this
+        val spark = SparklineView(ctx)
+        val value = Ui.text(ctx, "--", 18f, V6.TX).apply {
+            gravity = Gravity.END
+            fontFeatureSettings = "tnum"
+            maxLines = 1
+        }
+        val square = View(ctx).apply {
+            background = GradientDrawable().apply { cornerRadius = V6.dp(ctx, 2f); setColor(V6.LINE2) }
+        }
+        val row = Ui.horizontal(ctx).apply {
+            setPadding(V6.dpi(ctx, 14f), V6.dpi(ctx, 10f), V6.dpi(ctx, 14f), V6.dpi(ctx, 10f))
+            addView(Ui.vertical(ctx).apply {
+                addView(Ui.text(ctx, p.name, 14f, V6.TX, V6Type.medium))
+                addView(Ui.text(ctx, p.hint.ifEmpty { " " }, 11f, V6.TX3), Ui.lp().apply { topMargin = V6.dpi(ctx, 3f) })
+            }, Ui.lp(0, Ui.WRAP, 1f))
+            addView(spark, LinearLayout.LayoutParams(V6.dpi(ctx, 64f), V6.dpi(ctx, 22f)).apply { marginStart = V6.dpi(ctx, 10f) })
+            addView(value, LinearLayout.LayoutParams(V6.dpi(ctx, 90f), Ui.WRAP).apply { marginStart = V6.dpi(ctx, 6f) })
+            addView(square, LinearLayout.LayoutParams(V6.dpi(ctx, 7f), V6.dpi(ctx, 7f)).apply { marginStart = V6.dpi(ctx, 10f) })
+        }
+        rows += Row(p, spark, value, square)
+        return row
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Rendering
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private fun renderAll(d: DpfData) {
+        renderValues(d)
+        renderCharts(d)
+    }
+
+    private fun stale(d: DpfData) = !d.bleConnected
+
+    private fun renderValues(d: DpfData) {
+        val stale = stale(d)
+        for (r in rows) {
+            val v = r.p.value(d)
+            val missing = if (r.p.key == Key.IAT) v == -1f else v < 0f
+            val text = if (missing) "--" else V6.num(v, r.p.decimals, allowNegative = true)
+            val s = SpannableStringBuilder(text)
+            if (!missing) {
+                val start = s.length
+                s.append(" ").append(r.p.unit)
+                s.setSpan(RelativeSizeSpan(11f / 18f), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                s.setSpan(ForegroundColorSpan(V6.TX3), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            r.value.text = s
+            r.value.setTextColor(if (stale || missing) V6.STALE else V6.TX)
+            val tone = if (missing) Tone.MUTED else r.p.tone(d, v)
+            (r.square.background as? GradientDrawable)?.setColor(squareColor(tone, stale))
+        }
+        renderTrendValue(d)
+    }
+
+    private fun renderTrendValue(d: DpfData) {
+        val s = series[selected]
+        val v = when (s.key) {
+            Key.SOOT -> d.sootPercentage
+            Key.EGT -> d.egtCelsius
+            Key.DP -> d.dpfDeltaPressureKpa
+            else -> d.rpmValue
+        }
+        trendValue.text = if (v < 0f) "--" else "${V6.num(v, s.decimals)} ${s.unit}"
+        trendValue.setTextColor(if (stale(d) || v < 0f) V6.STALE else V6.TX2)
+    }
+
+    private fun renderCharts(d: DpfData) {
+        val s = series[selected]
+        trendChart.set(LiveHistory.series(s.key), s.lo, s.hi, s.color, s.threshold, s.decimals)
+        val stale = stale(d)
+        for (r in rows) {
+            val data = LiveHistory.series(r.p.key)
+            var lo = Float.MAX_VALUE
+            var hi = -Float.MAX_VALUE
+            for (x in data) if (!x.isNaN()) { if (x < lo) lo = x; if (x > hi) hi = x }
+            if (lo > hi) { r.spark.set(FloatArray(0), 0f, 1f, V6.LINE2); continue }
+            if (hi - lo < r.p.minSpan) {
+                val mid = (hi + lo) / 2f
+                lo = mid - r.p.minSpan / 2f
+                hi = mid + r.p.minSpan / 2f
+            }
+            val v = r.p.value(d)
+            val tone = r.p.tone(d, v)
+            r.spark.set(data, lo, hi, if (stale) V6.STALE else sparkColor(tone))
+        }
+    }
+
+    private fun squareColor(t: Tone, stale: Boolean): Int = when {
+        stale -> V6.LINE2
+        t == Tone.INFO || t == Tone.MUTED -> V6.LINE2
+        else -> V6.color(t)
+    }
+
+    private fun sparkColor(t: Tone): Int = when (t) {
+        Tone.INFO, Tone.MUTED -> 0xFF7C8998.toInt()
+        else -> V6.color(t)
+    }
 }

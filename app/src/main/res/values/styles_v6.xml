@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v6 "Cruscotto" text and button styles (see preview/redesign_v6.html). -->
+<resources>
+
+    <!-- Root of the dotted V6.* names (implicit parent). -->
+    <style name="V6"/>
+
+    <!-- Small caps label: panel headers, readout captions (.cap) -->
+    <style name="V6.Cap">
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/text_tertiary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- Right-hand note of a panel header ("aggiornato 1 s fa") -->
+    <style name="V6.Note">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/text_tertiary</item>
+    </style>
+
+    <!-- Panel header row (.ph) -->
+    <style name="V6.PanelHead">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">12dp</item>
+    </style>
+
+    <!-- Section header outside panels (.sh) -->
+    <style name="V6.SectionHead">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+    </style>
+
+    <!-- Full-width outline button, 44dp (.btn-o / .btn) -->
+    <style name="V6.Button">
+        <item name="android:layout_height">44dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_btn_outline</item>
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="V6.Button.Accent">
+        <item name="android:textColor">@color/accent</item>
+    </style>
+    <style name="V6.Button.Primary">
+        <item name="android:background">@drawable/bg_btn_primary</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+    <style name="V6.Button.Danger">
+        <item name="android:textColor">@color/status_danger</item>
+    </style>
+
+    <!-- Small button (.btn-s, maintenance actions) -->
+    <style name="V6.ButtonSmall">
+        <item name="android:layout_height">34dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_btn_small</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="V6.ButtonSmall.Accent">
+        <item name="android:textColor">@color/accent</item>
+    </style>
+    <style name="V6.ButtonSmall.Primary">
+        <item name="android:background">@drawable/bg_btn_primary_small</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <!-- Bottom sheets: transparent Material container, our own rounded graphite background -->
+    <style name="V6.BottomSheetDialog" parent="Theme.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/V6.BottomSheet</item>
+        <item name="android:windowAnimationStyle">@style/Animation.MaterialComponents.BottomSheetDialog</item>
+    </style>
+    <style name="V6.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="backgroundTint">@android:color/transparent</item>
+        <!-- The sheet content pads itself for the gesture bar (Sheets.kt), so its
+             graphite background reaches the bottom edge instead of a see-through gap. -->
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+</resources>

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    v6 bottom navigation (replaces the old top tab strip and footer).
+    Each tab = top indicator (child 0) + icon (child 1) + label (child 2);
+    BaseTabActivity colours the active one (accent indicator and icon, white label).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/line"/>
+
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:background="@drawable/bg_nav"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:id="@+id/tabMonitor"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true">
+            <View android:layout_width="match_parent" android:layout_height="2dp"/>
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_marginTop="8dp" android:src="@drawable/ic_v6_gauge"
+                android:importantForAccessibility="no" app:tint="@color/text_tertiary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:text="Cruscotto" android:textAllCaps="true"
+                android:textSize="10.5sp" android:letterSpacing="0.06" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_tertiary"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tabDiagnostica"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true">
+            <View android:layout_width="match_parent" android:layout_height="2dp"/>
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_marginTop="8dp" android:src="@drawable/ic_v6_activity"
+                android:importantForAccessibility="no" app:tint="@color/text_tertiary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:text="Diagnosi" android:textAllCaps="true"
+                android:textSize="10.5sp" android:letterSpacing="0.06" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_tertiary"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tabStorico"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true">
+            <View android:layout_width="match_parent" android:layout_height="2dp"/>
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_marginTop="8dp" android:src="@drawable/ic_v6_clock"
+                android:importantForAccessibility="no" app:tint="@color/text_tertiary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:text="Storico" android:textAllCaps="true"
+                android:textSize="10.5sp" android:letterSpacing="0.06" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_tertiary"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tabManutenzione"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true">
+            <View android:layout_width="match_parent" android:layout_height="2dp"/>
+            <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_marginTop="8dp" android:src="@drawable/ic_v6_wrench"
+                android:importantForAccessibility="no" app:tint="@color/text_tertiary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:text="Servizi" android:textAllCaps="true"
+                android:textSize="10.5sp" android:letterSpacing="0.06" android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_tertiary"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

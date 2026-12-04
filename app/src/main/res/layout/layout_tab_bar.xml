@@ -1,127 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Shared top tab bar — included in activity_main, activity_diagnostica,
-    activity_history layouts. Active tab is highlighted by the host activity.
+    v6 shared header (included by the 4 tab screens). Bound by BaseTabActivity:
+      tvVehicle      "FOCUS 1.5 TDCi · EDC17C70"
+      chipConn       connection chip (dot + Connesso / Ricerca / Offline) → connection sheet
+      btnTools       grid button → tools sheet (DTC, ECU scanner, AI)
+      tvScreenTitle  Cruscotto / Diagnosi / Storico / Manutenzione
+    The line at the bottom is the Ford Blue thread of the v6 design.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/headerRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@color/background">
 
-    <!-- App header row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="20dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="10dp">
 
-        <com.google.android.material.imageview.ShapeableImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_ford_focus"
-            android:scaleType="centerCrop"
-            app:shapeAppearanceOverlay="@style/ShapeCircle"
-            android:contentDescription="DPF Monitor icon"/>
+        <TextView
+            android:id="@+id/tvVehicle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Focus 1.5 TDCi · EDC17C70"
+            android:textAllCaps="true"
+            android:textSize="11sp"
+            android:letterSpacing="0.16"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/text_secondary"
+            android:maxLines="1"
+            android:ellipsize="end"/>
 
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp">
+            android:id="@+id/chipConn"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
+            android:background="@drawable/bg_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Connessione dongle">
+
+            <View
+                android:id="@+id/vConnDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:background="@drawable/dot"
+                android:backgroundTint="@color/text_tertiary"/>
+
             <TextView
+                android:id="@+id/tvConnChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="DPF Monitor"
-                android:textColor="@color/text_primary"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.01"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Ford Focus 1.5 TDCi · EDC17C70"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"/>
+                android:layout_marginStart="8dp"
+                android:text="Offline"
+                android:textAllCaps="true"
+                android:textSize="10.5sp"
+                android:letterSpacing="0.1"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/text_primary"/>
         </LinearLayout>
 
-        <!-- version badge removed — version shown in footer only -->
+        <FrameLayout
+            android:id="@+id/btnTools"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Strumenti">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_v6_grid"
+                android:importantForAccessibility="no"
+                app:tint="@color/text_secondary"
+                xmlns:app="http://schemas.android.com/apk/res-auto"/>
+        </FrameLayout>
     </LinearLayout>
 
-    <!-- Tab strip -->
-    <LinearLayout
+    <TextView
+        android:id="@+id/tvScreenTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="8dp"
-        android:gravity="center_vertical">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="10dp"
+        android:text="Cruscotto"
+        android:textSize="30sp"
+        android:fontFamily="sans-serif-light"
+        android:textColor="@color/text_primary"
+        android:includeFontPadding="false"/>
 
-        <TextView
-            android:id="@+id/tabMonitor"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="🔍 Monitor"
-            android:gravity="center"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:paddingVertical="9dp"
-            android:layout_marginEnd="3dp"
-            android:background="@drawable/bg_tab_inactive"
-            android:textColor="@color/text_secondary"/>
-
-        <TextView
-            android:id="@+id/tabDiagnostica"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="📡 Diagn."
-            android:gravity="center"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:paddingVertical="9dp"
-            android:layout_marginHorizontal="3dp"
-            android:background="@drawable/bg_tab_inactive"
-            android:textColor="@color/text_secondary"/>
-
-        <TextView
-            android:id="@+id/tabStorico"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="📋 Storico"
-            android:gravity="center"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:paddingVertical="9dp"
-            android:layout_marginHorizontal="3dp"
-            android:background="@drawable/bg_tab_inactive"
-            android:textColor="@color/text_secondary"/>
-
-        <TextView
-            android:id="@+id/tabManutenzione"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="🔧 Servizi"
-            android:gravity="center"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:paddingVertical="9dp"
-            android:layout_marginStart="3dp"
-            android:background="@drawable/bg_tab_inactive"
-            android:textColor="@color/text_secondary"/>
-
-    </LinearLayout>
-
-    <!-- Bottom border -->
-    <View android:layout_width="match_parent" android:layout_height="1dp"
-        android:background="@color/card_border"/>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@drawable/bg_header_line"/>
 
 </LinearLayout>
