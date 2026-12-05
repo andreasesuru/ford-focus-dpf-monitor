@@ -10,8 +10,8 @@ import kotlin.math.sin
 // Desktop Head Unit (DHU) at home, without the car or the OBD2 dongle.
 //
 // Used ONLY when BuildConfig.AA_DEMO_DATA is true (debug builds) AND the dongle is
-// not connected; the connection row then reads "Demo · dati simulati" so simulated
-// values can never be mistaken for real ones. Release builds never use it.
+// not connected; the Ricollega icon then turns blue so simulated values can never
+// be mistaken for real ones. Release builds never use it.
 //
 // It cycles through the regen life-cycle (one scene every SCENE_MS) and adds a
 // small jitter so values keep changing: that exercises the periodic updates whose
@@ -25,16 +25,16 @@ object DemoTelemetry {
 
     private data class Scene(
         val soot: Float, val load: Float, val dp: Float,
-        val egtIn: Float, val egtOut: Float, val coolant: Float, val rpm: Float,
+        val egtIn: Float, val egtOut: Float, val coolant: Float, val oil: Float, val rpm: Float,
         val regen: RegenStatus
     )
 
     private val SCENES = listOf(
-        Scene(31f, 4f, 0.4f, 160f, 172f, 48f, 820f, RegenStatus.INACTIVE),    // avvio a freddo
-        Scene(33f, 6f, 3.2f, 262f, 285f, 88f, 1650f, RegenStatus.INACTIVE),   // marcia normale
-        Scene(96f, 98f, 6.4f, 468f, 481f, 92f, 2100f, RegenStatus.WARNING),   // possibile regen
-        Scene(61f, 70f, 7.9f, 612f, 644f, 94f, 1900f, RegenStatus.ACTIVE),    // regen in corso
-        Scene(19f, 9f, 2.1f, 341f, 352f, 90f, 1500f, RegenStatus.COMPLETED)   // regen completata
+        Scene(31f, 4f, 0.4f, 160f, 172f, 48f, 41f, 820f, RegenStatus.INACTIVE),    // avvio a freddo
+        Scene(33f, 6f, 3.2f, 262f, 285f, 88f, 92f, 1650f, RegenStatus.INACTIVE),   // marcia normale
+        Scene(96f, 98f, 6.4f, 468f, 481f, 92f, 101f, 2100f, RegenStatus.WARNING),   // possibile regen
+        Scene(61f, 70f, 7.9f, 612f, 644f, 94f, 112f, 1900f, RegenStatus.ACTIVE),    // regen in corso
+        Scene(19f, 9f, 2.1f, 341f, 352f, 90f, 104f, 1500f, RegenStatus.COMPLETED)   // regen completata
     )
 
     val sceneCount: Int get() = SCENES.size
@@ -49,6 +49,7 @@ object DemoTelemetry {
             loadPercentage      = s.load,
             dpfDeltaPressureKpa = (s.dp + 0.3f * w).coerceAtLeast(0f),
             coolantTempC        = s.coolant + 0.6f * w,
+            oilTempC            = s.oil + 0.5f * w,
             egtCelsius          = s.egtIn + 6f * w,
             egtPostDpfC         = s.egtOut + 6f * w,
             rpmValue            = s.rpm + 60f * w,

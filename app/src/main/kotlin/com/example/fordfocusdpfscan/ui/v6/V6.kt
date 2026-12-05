@@ -26,6 +26,8 @@ object V6 {
     const val OK = 0xFF35C97C.toInt()
     const val WARN = 0xFFFFB02E.toInt()
     const val BAD = 0xFFFF4D4D.toInt()
+    /** Red for text on dark panels (slightly lighter than BAD, reads better). */
+    const val BAD_TEXT = 0xFFFF5A52.toInt()
     const val BLUE = 0xFF3D8BFF.toInt()
     const val BRAND = 0xFF003478.toInt()
     // Surfaces / lines
@@ -90,20 +92,15 @@ object V6 {
     fun engineRunning(d: DpfData): Boolean = d.bleConnected && d.rpmValue > 400f
 }
 
-/** Thresholds that exist only on the phone (Android Auto does not show these values). */
+/** Phone thresholds: the shared ones delegate to DashThresholds, the rest exist only on the phone. */
 object PhoneThresholds {
     fun pct(v: Float) = DashThresholds.pct(v)
     fun egt(v: Float) = DashThresholds.egt(v)
     fun deltaP(v: Float) = DashThresholds.deltaP(v)
     fun coolant(v: Float) = DashThresholds.coolant(v)
 
-    /** Oil temperature: warm 90–110 °C, high above 110, critical above 125. */
-    fun oil(v: Float): Tone = when {
-        v < 0f -> Tone.MUTED
-        v > 125f -> Tone.BAD
-        v > 110f -> Tone.WARN
-        else -> Tone.OK
-    }
+    /** Oil temperature: same scale as the Android Auto "Olio" dial. */
+    fun oil(v: Float) = DashThresholds.oil(v)
 
     /** Battery: charging 13.2–15 V with the engine on; resting 12.2 V or more with it off. */
     fun battery(v: Float, running: Boolean): Tone = when {

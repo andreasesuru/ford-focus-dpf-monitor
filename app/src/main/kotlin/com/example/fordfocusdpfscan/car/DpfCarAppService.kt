@@ -30,8 +30,7 @@ import com.example.fordfocusdpfscan.BuildConfig
 //     • min    = 2  → matches <meta-data android:value="@integer/min_car_api_level">
 //     • latest = CarAppApiLevels.getLatest() → the library's real maximum (8 on
 //                1.7.0). It used to be hard-coded to 4, which capped the host
-//                negotiation at API 4 and would hide TabTemplate (6) and the grid
-//                FAB (7) used by DashboardScreen.
+//                negotiation at API 4 and hid the newer template features.
 //     • version     → BuildConfig.VERSION_NAME (visible in AA host logs)
 // ═══════════════════════════════════════════════════════════════════════════════
 

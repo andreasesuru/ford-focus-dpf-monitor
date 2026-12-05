@@ -11,7 +11,7 @@ import com.example.fordfocusdpfscan.service.DpfForegroundService
 //
 // A Session is created for each Android Auto connection lifecycle.
 // Responsibilities:
-//   1. Provide the first screen to display: DashboardScreen (Car API ≥ 6) or the
+//   1. Provide the first screen to display: DashboardScreen "Auto" (Car API ≥ 6) or the
 //      legacy DpfScreen on older hosts.
 //   2. Ensure the BLE foreground service is running when the car connects —
 //      even if the user didn't open the phone app first.
@@ -43,8 +43,8 @@ class DpfSession : Session() {
             Log.w("DpfSession", "Could not start DpfForegroundService from Android Auto: ${e.javaClass.simpleName}: ${e.message}")
         }
 
-        // Dashboard "B" (tabs Auto / Valori) needs TabTemplate = Car API 6. Older hosts
-        // keep the original 3-row ListTemplate screen.
+        // Dashboard v7 (screens Auto / Valori). Kept on Car API 6+, the level it has been
+        // tested on; older hosts keep the original 3-row ListTemplate screen.
         val api = carContext.carAppApiLevel
         Log.d("DpfSession", "Host Car API level = $api")
         return if (api >= 6) DashboardScreen(carContext) else DpfScreen(carContext)

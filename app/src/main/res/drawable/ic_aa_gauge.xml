@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android Auto tab icon "Valori" (gauge, line style, 24 dp). The host tints tab icons. -->
+<!-- Android Auto "Valori" action (top right of "Auto"): gauge, line style, 24 dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

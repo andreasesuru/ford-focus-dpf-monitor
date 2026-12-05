@@ -1,6 +1,6 @@
 package com.example.fordfocusdpfscan.ui
 
-import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -11,7 +11,6 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -19,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.fordfocusdpfscan.R
+import com.example.fordfocusdpfscan.car.DashboardBitmaps
 import com.example.fordfocusdpfscan.car.Tone
 import com.example.fordfocusdpfscan.data.DpfData
 import com.example.fordfocusdpfscan.data.DpfRepository
@@ -29,6 +29,7 @@ import com.example.fordfocusdpfscan.ui.v6.DialView
 import com.example.fordfocusdpfscan.ui.v6.DialView.Zone
 import com.example.fordfocusdpfscan.ui.v6.LiveHistory
 import com.example.fordfocusdpfscan.ui.v6.PhoneThresholds
+import com.example.fordfocusdpfscan.ui.v6.TelltaleView
 import com.example.fordfocusdpfscan.ui.v6.Ui
 import com.example.fordfocusdpfscan.ui.v6.V6
 import com.example.fordfocusdpfscan.ui.v6.V6Type
@@ -36,15 +37,18 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// MainActivity.kt — v6 "Cruscotto" (first tab, launched by the splash).
+// MainActivity.kt — "Cruscotto" (first tab, launched by the splash). Layout of v6,
+// style of v7 (preview/phone_v7.html, variant A): the dials and the regen telltale
+// are the same ones Android Auto draws.
 //
 // Shows the live DpfRepository data as a Ford-style instrument cluster:
-//   1. Soot + Load analog dials (0–320 %, 100 % = regeneration)
-//   2. Telltales: off when all is fine, lit amber / red like the real cluster
+//   1. Soot + Load dials (0–320 %, 100 % = regeneration), red ST pointer
+//   2. Round telltales: off when all is fine, lit amber / red like the real cluster
 //   3. Regeneration message (what to do with the engine right now)
-//   4. Exhaust line: car side view + DPF section, animated only with the engine on
-//   5. Engine mini dials: coolant, oil, boost, battery
-//   6. Odometer, km since oil change, rail pressure
+//   4. The Focus without a frame, on a ground line in the regen colour
+//   5. DPF section with segmented bars, animated only with the engine on
+//   6. Engine mini dials in one row: coolant, oil, boost, battery
+//   7. Odometer, km since oil change, rail pressure
 //
 // Connection (chip, strip, sheets, picker, permissions, auto-connect) is handled
 // by BaseTabActivity for every tab.
@@ -57,8 +61,9 @@ class MainActivity : BaseTabActivity() {
     private lateinit var b: ActivityMainBinding
     private val readValues = arrayOfNulls<TextView>(4)
     private val readCaps = arrayOfNulls<TextView>(4)
-    private val tellIcons = mutableListOf<ImageView>()
+    private val tellIcons = mutableListOf<TelltaleView>()
     private val tellLabels = mutableListOf<TextView>()
+    private val regenBadges = HashMap<Tone, Bitmap>()
     private lateinit var kvOdo: TextView
     private lateinit var kvOil: TextView
     private lateinit var kvRail: TextView
@@ -118,38 +123,40 @@ class MainActivity : BaseTabActivity() {
     // ═════════════════════════════════════════════════════════════════════════
 
     private fun configureDials() {
+        // Big dials: numbers 0 / 100 / 200 / 300 on the long ticks, short ticks every 20 %
         val pctZones = listOf(Zone(0f, 100f, Tone.OK), Zone(100f, 200f, Tone.WARN), Zone(200f, 320f, Tone.BAD))
         val pctLabels = listOf(0f, 100f, 200f, 300f)
-        b.dialSoot.configure(0f, 320f, 50f, 10f, pctLabels, "SOOT", "% · MODELLO ECU", pctZones)
-        b.dialLoad.configure(0f, 320f, 50f, 10f, pctLabels, "LOAD", "% · SENSORE PRESS.", pctZones)
-        b.dialCool.configure(40f, 130f, 30f, 5f, listOf(40f, 70f, 100f, 130f), "ACQUA", "°C",
-            listOf(Zone(40f, 70f, Tone.COLD), Zone(70f, 80f, Tone.WARN), Zone(80f, 100f, Tone.OK), Zone(100f, 130f, Tone.BAD)), mini = true)
-        b.dialOil.configure(40f, 140f, 25f, 5f, listOf(40f, 90f, 140f), "OLIO", "°C",
-            listOf(Zone(40f, 110f, Tone.OK), Zone(110f, 125f, Tone.WARN), Zone(125f, 140f, Tone.BAD)), mini = true)
-        b.dialBoost.configure(0f, 2f, 0.5f, 0.1f, listOf(0f, 1f, 2f), "BOOST", "BAR",
-            emptyList(), mini = true)
-        b.dialVolt.configure(10f, 16f, 1f, 0.5f, listOf(10f, 13f, 16f), "BATT.", "VOLT",
-            listOf(Zone(10f, 12f, Tone.BAD), Zone(12f, 13.2f, Tone.WARN), Zone(13.2f, 15f, Tone.OK), Zone(15f, 16f, Tone.BAD)), mini = true)
+        b.dialSoot.configure(0f, 320f, 100f, 20f, pctLabels, "%", pctZones, big = true)
+        b.dialLoad.configure(0f, 320f, 100f, 20f, pctLabels, "%", pctZones, big = true)
+        // Mini dials: the same tick spacing as the Android Auto "Valori" dials
+        b.dialCool.configure(40f, 130f, 15f, 7.5f, emptyList(), "°C",
+            listOf(Zone(40f, 70f, Tone.COLD), Zone(70f, 80f, Tone.WARN), Zone(80f, 100f, Tone.OK), Zone(100f, 130f, Tone.BAD)))
+        b.dialOil.configure(40f, 140f, 25f, 12.5f, emptyList(), "°C",
+            listOf(Zone(40f, 110f, Tone.OK), Zone(110f, 125f, Tone.WARN), Zone(125f, 140f, Tone.BAD)))
+        b.dialBoost.configure(0f, 2f, 0.5f, 0.25f, emptyList(), "bar",
+            listOf(Zone(0f, 2f, Tone.INFO)))
+        b.dialVolt.configure(10f, 16f, 1f, 0.5f, emptyList(), "V",
+            listOf(Zone(10f, 12f, Tone.BAD), Zone(12f, 13.2f, Tone.WARN), Zone(13.2f, 15f, Tone.OK), Zone(15f, 16f, Tone.BAD)))
     }
 
     private fun buildTelltales() {
         TELLS.forEach { (icon, label) ->
-            val iv = ImageView(this).apply { setImageResource(icon); imageTintList = ColorStateList.valueOf(V6.OFF) }
+            val tt = TelltaleView(this).apply { setIcon(icon) }
             val tv = TextView(this).apply {
                 text = label.uppercase()
                 textSize = 9.5f
                 letterSpacing = 0.1f
                 typeface = V6Type.medium
-                setTextColor(V6.OFF)
+                setTextColor(TelltaleView.OFF_LABEL)
                 gravity = Gravity.CENTER
             }
             val cell = Ui.vertical(this).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                addView(iv, LinearLayout.LayoutParams(V6.dpi(this@MainActivity, 26f), V6.dpi(this@MainActivity, 26f)))
-                addView(tv, Ui.lp(Ui.WRAP).apply { topMargin = V6.dpi(this@MainActivity, 5f) })
+                addView(tt, LinearLayout.LayoutParams(V6.dpi(this@MainActivity, 44f), V6.dpi(this@MainActivity, 44f)))
+                addView(tv, Ui.lp(Ui.WRAP).apply { topMargin = V6.dpi(this@MainActivity, 6f) })
             }
             b.tellsRow.addView(cell, Ui.lp(0, Ui.WRAP, 1f))
-            tellIcons += iv
+            tellIcons += tt
             tellLabels += tv
         }
     }
@@ -216,7 +223,7 @@ class MainActivity : BaseTabActivity() {
             PhoneThresholds.battery(d.batteryVoltage, running), stale, animate)
         renderUpdated(d)
 
-        // 2. Telltales: lit only when something needs attention
+        // 2. Telltales: lit only when something needs attention, all off on stale data
         val dpfTone = when {
             d.regenStatus == RegenStatus.ACTIVE -> Tone.BAD
             d.regenStatus == RegenStatus.WARNING || d.sootPercentage >= 100f -> Tone.WARN
@@ -225,19 +232,25 @@ class MainActivity : BaseTabActivity() {
         val battTone = PhoneThresholds.battery(d.batteryVoltage, running).takeIf { it == Tone.WARN || it == Tone.BAD }
         val oilTone = PhoneThresholds.oil(d.oilTempC).takeIf { it == Tone.WARN || it == Tone.BAD }
         val coolTone = PhoneThresholds.coolant(d.coolantTempC).takeIf { it == Tone.BAD }
-        val tones = listOf(dpfTone, null, battTone, oilTone, coolTone)
+        val tones = if (stale) List(TELLS.size) { null } else listOf(dpfTone, null, battTone, oilTone, coolTone)
         tones.forEachIndexed { i, t ->
-            val c = if (t == null) V6.OFF else V6.color(t)
-            tellIcons[i].imageTintList = ColorStateList.valueOf(c)
-            tellLabels[i].setTextColor(c)
+            tellIcons[i].setTone(t)
+            tellLabels[i].setTextColor(if (t == null) TelltaleView.OFF_LABEL else V6.color(t))
         }
         val lit = TELLS.indices.filter { tones[it] != null }.map { TELLS[it].second }
-        b.tvTellsCap.text = if (lit.isEmpty()) "Nessuna spia accesa · tutto regolare" else "Spie accese: " + lit.joinToString(", ")
+        b.tvTellsCap.text = when {
+            stale -> "Dati fermi · spie non aggiornate"
+            lit.isEmpty() -> "Nessuna spia accesa · tutto regolare"
+            else -> "Spie accese: " + lit.joinToString(", ")
+        }
 
         // 3. Regen message
         renderRegenMessage(d)
 
-        // 4. Exhaust line + DPF section
+        // 4. The Focus: ground line in the regen colour, grey without fresh data
+        b.carView.setTone(if (stale || noData(d)) Tone.MUTED else regenTone(d.regenStatus))
+
+        // 5. DPF section
         val egtTone = PhoneThresholds.egt(d.egtCelsius)
         val egtOutTone = PhoneThresholds.egt(d.egtPostDpfC)
         b.dpfSection.update(
@@ -265,7 +278,7 @@ class MainActivity : BaseTabActivity() {
         b.tvNextRegen.text = if (d.kmSinceLastRegen >= 0L) "~${V6.num(d.kmSinceLastRegen)} km" else "--"
         b.tvNextRegen.setTextColor(if (stale) V6.STALE else V6.TX)
 
-        // 6. Key values
+        // 7. Key values
         kv(kvOdo, if (d.odometerKm > 0L) "${V6.num(d.odometerKm)} km" else "--", stale)
         kv(kvOil, if (d.kmSinceOilChange >= 0L) "${V6.num(d.kmSinceOilChange)} km" else "--", stale)
         val rail = V6.railBar(d)
@@ -312,25 +325,44 @@ class MainActivity : BaseTabActivity() {
         }
     }
 
+    /** Never had data in this session: nothing to show yet. */
+    private fun noData(d: DpfData) = !d.bleConnected && d.sootPercentage < 0f
+
+    private fun regenTone(s: RegenStatus): Tone = when (s) {
+        RegenStatus.INACTIVE, RegenStatus.COMPLETED -> Tone.OK
+        RegenStatus.WARNING -> Tone.WARN
+        RegenStatus.ACTIVE -> Tone.BAD
+    }
+
     private fun renderRegenMessage(d: DpfData) {
-        val (tone, title, sub) = when (d.regenStatus) {
-            RegenStatus.INACTIVE -> Triple(Tone.OK, "Inattiva", "Puoi spegnere il motore")
-            RegenStatus.WARNING -> Triple(Tone.WARN, "Possibile rigenerazione", "Non spegnere il motore")
-            RegenStatus.ACTIVE -> Triple(Tone.BAD, "Rigenerazione in corso", "Non spegnere il motore")
-            RegenStatus.COMPLETED -> Triple(Tone.OK, "Completata", "Puoi spegnere il motore")
+        val (title, sub) = when (d.regenStatus) {
+            RegenStatus.INACTIVE -> "Inattiva" to "Puoi spegnere il motore"
+            RegenStatus.WARNING -> "Possibile rigenerazione" to "Non spegnere il motore"
+            RegenStatus.ACTIVE -> "Rigenerazione in corso" to "Non spegnere il motore"
+            RegenStatus.COMPLETED -> "Completata" to "Puoi spegnere il motore"
         }
-        val noData = !d.bleConnected && d.sootPercentage < 0f
-        val shownTone = if (noData) Tone.MUTED else tone
-        val c = if (noData) V6.TX3 else V6.color(tone)
+        val noData = noData(d)
+        val stale = isStale(d)
+        val shownTone = if (noData || stale) Tone.MUTED else regenTone(d.regenStatus)
         if (b.msgBox.tag != shownTone) {
             b.msgBox.tag = shownTone
             b.msgBox.background = msgBackground(shownTone)
+            b.ivMsgIcon.setImageBitmap(regenBadge(shownTone))
         }
-        b.ivMsgIcon.imageTintList = ColorStateList.valueOf(c)
-        b.tvMsgTitle.text = if (noData) "Nessun dato" else title
-        b.tvMsgSub.text = if (noData) "Collega il dongle per leggere lo stato del filtro" else sub
+        b.tvMsgTitle.setTextColor(if (shownTone == Tone.BAD) V6.BAD_TEXT else V6.TX)
+        b.tvMsgTitle.text = when {
+            noData -> "Nessun dato"
+            stale -> "Dongle offline"
+            else -> title
+        }
+        b.tvMsgSub.text = when {
+            noData -> "Collega il dongle per leggere lo stato del filtro"
+            stale -> "Ultimo stato: " + title.lowercase(Locale.ITALY) +
+                (LiveHistory.lastLiveAtMs.takeIf { it > 0L }?.let { ", " + ConnUi.ago(it, System.currentTimeMillis()) } ?: "")
+            else -> sub
+        }
 
-        val r: Pair<String, String>? = if (noData) null else when (d.regenStatus) {
+        val r: Pair<String, String>? = if (noData || stale) null else when (d.regenStatus) {
             RegenStatus.ACTIVE -> LiveHistory.regenActiveSinceMs?.let { since ->
                 val s = ((System.currentTimeMillis() - since) / 1000L).coerceAtLeast(0L)
                 String.format(Locale.ITALY, "%02d:%02d", s / 60, s % 60) to "durata"
@@ -344,23 +376,23 @@ class MainActivity : BaseTabActivity() {
         if (r != null) { b.tvMsgRight.text = r.first; b.tvMsgRightCap.text = r.second }
     }
 
-    /** Panel with a 3 dp coloured left edge and a light tint of the same colour (.msg). */
+    /** Round FAP telltale on a dial face, the same image as the "Rigenerazione" tile in the car. */
+    private fun regenBadge(tone: Tone): Bitmap =
+        regenBadges.getOrPut(tone) { DashboardBitmaps.regenIcon(tone, V6.dpi(this, 58f)) }
+
+    /** Graphite card whose left side fades in from the state colour (.msg in phone_v7.html). */
     private fun msgBackground(tone: Tone): Drawable {
-        val r = V6.dp(this, 10f)
-        val fill = if (tone == Tone.MUTED) V6.P2 else ColorUtils.compositeColors(V6.tint(tone), V6.P2)
-        val edge = if (tone == Tone.MUTED) V6.LINE2 else V6.color(tone)
-        val base = GradientDrawable().apply {
+        val r = V6.dp(this, 14f)
+        val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(V6.P1, V6.P2)).apply {
             cornerRadius = r
-            setColor(fill)
             setStroke(V6.dpi(this@MainActivity, 1f), V6.LINE)
         }
-        val bar = GradientDrawable().apply {
-            cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-            setColor(edge)
-        }
-        return LayerDrawable(arrayOf<Drawable>(base, bar)).apply {
-            setLayerWidth(1, V6.dpi(this@MainActivity, 3f))
-            setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
-        }
+        if (tone == Tone.MUTED) return base
+        val c = V6.color(tone)
+        val a = if (tone == Tone.BAD) 0x2B else 0x24
+        val tint = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
+            ColorUtils.setAlphaComponent(c, a), ColorUtils.setAlphaComponent(c, a / 3), ColorUtils.setAlphaComponent(c, 0)
+        )).apply { cornerRadius = r }
+        return LayerDrawable(arrayOf<Drawable>(base, tint))
     }
 }

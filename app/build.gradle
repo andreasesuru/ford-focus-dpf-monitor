@@ -24,8 +24,8 @@ android {
         applicationId "com.andreasesuru.focusdpfmonitor"
         minSdk 26                   // Android 8.0 — required by Car App Library
         targetSdk 36                // required by Google Play for updates since 31 Aug 2026
-        versionCode 56
-        versionName "4.22"
+        versionCode 57
+        versionName "4.23"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

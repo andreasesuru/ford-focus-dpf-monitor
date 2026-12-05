@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Telefono v7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#18191b; --cpanel:#222326; --cline:#33353a; --ctx:#e9eaec; --ctx2:#a7abb2; --ctx3:#6f737a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--canvas)}
+body{color:var(--ctx);font-family:Roboto,"Segoe UI",system-ui,sans-serif;padding:28px 16px 60px}
+.wrap{max-width:1100px;margin:0 auto}
+h1.pg{font-size:22px;font-weight:500;letter-spacing:.2px}
+.sub{color:var(--ctx2);font-size:13.5px;margin-top:4px;max-width:820px;line-height:1.5}
+.bar{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;margin:20px 0 26px}
+.seg{display:flex;align-items:center;gap:10px}
+.seg>span{font-size:12px;color:var(--ctx3);text-transform:uppercase;letter-spacing:1.2px}
+.seg .opts{display:flex;background:var(--cpanel);border:1px solid var(--cline);border-radius:8px;padding:3px}
+.seg button{background:none;border:0;color:var(--ctx2);font:500 13px Roboto,sans-serif;padding:7px 14px;border-radius:6px;cursor:pointer}
+.seg button.on{background:#3a3d43;color:#fff}
+.boards{display:flex;flex-wrap:wrap;gap:44px;justify-content:center;align-items:flex-start}
+.fname{font-size:12px;color:var(--ctx3);margin:0 0 14px 4px;display:flex;gap:10px}
+.fname b{color:var(--ctx2);font-weight:500}
+
+/* ── Telefono ─────────────────────────────────────────────────────────── */
+.phone{
+  --bg:#07090C; --p1:#171C24; --p2:#11151B; --ln:#232B35; --ln2:#2E3844;
+  --t1:#EEF2F6; --t2:#9AA6B4; --t3:#66727F; --blue:#0A4BB3; --blue2:#3D8BFF;
+  --ok:#35C97C; --warn:#FFB02E; --bad:#FF4D4D;
+  width:392px;max-width:100%;background:radial-gradient(130% 34% at 50% 0%,#0E131A 0%,var(--bg) 62%);border-radius:34px;overflow:hidden;
+  box-shadow:0 0 0 8px #0A0C0F,0 0 0 9px #2A313B;color:var(--t1);font-family:Roboto,sans-serif;-webkit-font-smoothing:antialiased
+}
+.num{font-variant-numeric:tabular-nums}
+.cap{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--t3);font-weight:500}
+.sbar{height:30px;padding:9px 24px 0;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:500}
+.sbar .r{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--t2)}
+.batt{width:20px;height:10px;border:1.5px solid var(--t2);border-radius:3px;padding:1px;position:relative}
+.batt i{display:block;height:100%;width:78%;background:var(--t1)}
+.hrow{display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0}
+.veh{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:var(--t2)}
+.veh b{color:var(--t1);font-weight:500}
+.hact{display:flex;gap:8px;align-items:center}
+.conn{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:15px;background:var(--p1);border:1px solid var(--ln2);font-size:10.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
+.conn i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px rgba(53,201,124,.7)}
+.conn.off{color:var(--warn)} .conn.off i{background:var(--warn);box-shadow:none}
+.ibtn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--p1);border:1px solid var(--ln2)}
+.ibtn svg,.nav svg,.banner svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ibtn{color:var(--t2)}
+h2.tt{font-size:30px;font-weight:300;letter-spacing:-.01em;padding:6px 16px 10px}
+.hline{height:1px;background:linear-gradient(90deg,var(--blue),var(--blue2) 35%,var(--ln) 75%)}
+.banner{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:13px;background:rgba(255,176,46,.11);border-bottom:1px solid var(--ln)}
+.banner svg{color:var(--warn)} .banner span{flex:1} .banner b{font-weight:500;color:var(--blue2)}
+.content{padding:12px 14px 18px;display:flex;flex-direction:column;gap:10px}
+
+.panel{background:linear-gradient(180deg,var(--p1),var(--p2));border:1px solid var(--ln);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px 0}
+.hint{font-size:11px;color:var(--t3)}
+
+/* quadranti grandi */
+.dials{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 10px 0}
+.dial{display:flex;flex-direction:column;align-items:center}
+.dial svg{width:100%;max-width:166px;display:block}
+.dial b{font-size:15px;font-weight:500;margin-top:6px}
+.dial small{font-size:11px;color:var(--t3);margin-top:1px}
+.foot{display:flex;justify-content:space-between;padding:10px 14px 12px;font-size:11px;color:var(--t3)}
+
+/* spie */
+.tells{display:grid;grid-template-columns:repeat(5,1fr);padding:13px 6px 8px}
+.tl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:#4A5563}
+.tl svg{width:44px;height:44px;display:block}
+.tl.warn{color:var(--warn)} .tl.bad{color:var(--bad)}
+.tcap{padding:0 14px 12px;font-size:11px;color:var(--t3);text-align:center}
+
+/* rigenerazione */
+.msg{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border-radius:14px;border:1px solid var(--ln);
+  background:linear-gradient(90deg,var(--tint) 0%,transparent 72%),linear-gradient(180deg,var(--p1),var(--p2))}
+.msg svg{width:60px;height:60px;flex:none;display:block}
+.msg .l{flex:1;min-width:0}
+.msg .l b{display:block;font-size:18px;font-weight:500;margin-top:2px}
+.msg .l span{display:block;font-size:13px;color:var(--t2);margin-top:1px}
+.msg .r{text-align:right;font-size:24px;font-weight:300}
+.msg .r small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);font-weight:500;margin-top:1px}
+
+/* Focus senza riquadro */
+.carsec .ph{padding:8px 4px 0}
+.carwrap{position:relative;margin:8px 2px 18px}
+.carwrap img{display:block;width:100%;position:relative;z-index:1}
+.carwrap .ground{position:absolute;left:3%;right:3%;top:calc(97.75% - 1.5px);height:3px;border-radius:2px;background:var(--g);box-shadow:0 0 9px var(--g);z-index:0}
+.carwrap .floor{position:absolute;left:0;right:0;top:97.75%;height:30px;z-index:0;
+  background:radial-gradient(48% 100% at 50% 0%,color-mix(in srgb,var(--g) 24%,transparent),transparent 78%)}
+.hero .carwrap{margin:2px 0 20px}
+
+/* DPF in sezione */
+.dpf .dpv{font-size:13px;font-weight:500}
+.dpf svg{display:block;width:100%;height:auto;padding:4px 4px 0}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.flow{opacity:.3}
+.running .flow{animation:flow 1.1s linear infinite;opacity:1}
+.dr{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ln)}
+.dr>div{padding:10px 4px 12px;text-align:center;border-right:1px solid var(--ln)}
+.dr>div:last-child{border-right:0}
+.dr .cap{font-size:9.5px;letter-spacing:.1em}
+.dr b{display:block;font-size:21px;font-weight:300;margin-top:4px}
+.dr b small{font-size:10.5px;color:var(--t3);margin-left:2px;font-weight:400}
+.nextreg{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-top:1px solid var(--ln);font-size:13px;color:var(--t2)}
+.nextreg b{font-size:15px;font-weight:500;color:var(--t1)}
+
+/* motore */
+.minis{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:12px 8px 12px}
+.mini{display:flex;flex-direction:column;align-items:center}
+.mini svg{width:100%;max-width:78px;display:block}
+.mini b{font-size:12px;font-weight:500;color:var(--t2);margin-top:6px}
+
+.kv .row{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--ln);font-size:14px}
+.kv .row:first-child{border-top:0}
+.kv .k{color:var(--t2)} .kv .v{font-weight:500}
+
+.stale .dr b,.stale .nextreg b,.stale .kv .v{opacity:.45}
+
+.nav{display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(180deg,#0E1218,#090B0F);border-top:1px solid var(--ln);padding-bottom:16px}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 7px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500;color:var(--t3)}
+.nav svg{width:20px;height:20px}
+.nav .on{color:var(--t1);box-shadow:inset 0 2px 0 var(--blue2)} .nav .on svg{color:var(--blue2)}
+
+/* ── Note ─────────────────────────────────────────────────────────────── */
+h3{font-size:15px;font-weight:500;margin:48px 0 12px;letter-spacing:.2px}
+.notes{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:900px){.notes{grid-template-columns:1fr 1fr}}
+.note{background:var(--cpanel);border:1px solid var(--cline);border-radius:10px;padding:14px 16px;font-size:13.5px;color:var(--ctx2);line-height:1.55}
+.note b{display:block;color:var(--ctx);font-size:14px;font-weight:500;margin-bottom:4px}
+</style>
+</head>
+<body>
+<!-- Gradienti condivisi (stessi dei quadranti di Android Auto v7) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="bz" x1=".15" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#6A7480"/><stop offset=".45" stop-color="#1D232B"/><stop offset="1" stop-color="#090C10"/>
+    </linearGradient>
+    <radialGradient id="fc" cx=".5" cy=".38" r=".75">
+      <stop offset="0" stop-color="#222B39"/><stop offset=".7" stop-color="#0E131A"/><stop offset="1" stop-color="#07090D"/>
+    </radialGradient>
+    <linearGradient id="canq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5B6672"/><stop offset=".5" stop-color="#2A313B"/><stop offset="1" stop-color="#151A21"/>
+    </linearGradient>
+    <filter id="gl" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="1.1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <h1 class="pg">Telefono v7 · Cruscotto</h1>
+  <div class="sub">Stessa pagina di oggi, la Focus resta in bella vista. Cambiano quadranti, spie e pannello della rigenerazione, nello stile scelto per Android Auto: lunetta scura, lancetta Rosso ST, spia FAP B. Solo tema scuro.</div>
+
+  <div class="bar">
+    <div class="seg"><span>Situazione</span><div class="opts" data-k="state">
+      <button data-v="normal" class="on">Normale</button><button data-v="regen">Rigenerazione</button><button data-v="offline">Dongle offline</button></div></div>
+  </div>
+
+  <div class="boards">
+    <div><div class="fname"><b>A · Come oggi</b> stesso ordine, stile nuovo</div><div id="phA"></div></div>
+    <div><div class="fname"><b>B · Focus in alto</b> la Focus apre la pagina</div><div id="phB"></div></div>
+  </div>
+
+  <h3>Cosa cambia</h3>
+  <div class="notes">
+    <div class="note"><b>Quadranti Soot e Load</b>Lunetta e fondo scuro come il quadro della Focus, lancetta corta Rosso ST che scorre sulla scala, numero grande al centro. Restano le zone verde, ambra e rossa e i numeri 0, 100, 200, 300.</div>
+    <div class="note"><b>Spie tonde</b>Spente restano grigio scuro; accese prendono il colore con un leggero alone, come sul quadro vero. La spia DPF è la B scelta per Android Auto.</div>
+    <div class="note"><b>Rigenerazione</b>Il pannello usa la stessa spia tonda della pagina Valori in macchina, nel colore dello stato, con lo sfondo che sfuma dal colore al grafite.</div>
+    <div class="note"><b>La Focus resta in vista</b>Senza riquadro, sul fondo scuro, con la linea del suolo nel colore della rigenerazione: verde inattiva, rosso in corso, grigio offline. Sotto, la sezione del DPF con barre a segmenti.</div>
+    <div class="note"><b>Motore su una riga</b>Acqua, Olio, Boost e Batteria diventano 4 mini quadranti in fila invece di 2 × 2: la pagina si accorcia e tutto sale.</div>
+    <div class="note"><b>A oppure B</b>A tiene l'ordine di oggi. B mette la Focus in cima insieme allo stato della rigenerazione, come la schermata Auto in macchina; i quadranti Soot e Load vengono subito sotto.</div>
+  </div>
+</div>
+
+<script>
+// ── Situazioni ──────────────────────────────────────────────────────────────
+const STATES = {
+  normal:  {link:'on',  regen:'INACTIVE', soot:31,  load:4,   dp:0.4, egtIn:223, egtOut:231, cool:86, oil:95,  boost:0.42, volt:14.1, rpm:1450, next:480, odo:151340, oilkm:8979, rail:312},
+  regen:   {link:'on',  regen:'ACTIVE',   soot:112, load:104, dp:6.8, egtIn:612, egtOut:655, cool:92, oil:104, boost:0.40, volt:14.2, rpm:1900, next:0,   odo:151402, oilkm:9041, rail:640},
+  offline: {link:'off', regen:'INACTIVE', soot:31,  load:4,   dp:0.4, egtIn:190, egtOut:205, cool:84, oil:90,  boost:0,    volt:12.6, rpm:0,    next:480, odo:151340, oilkm:8979, rail:0, stale:true}
+};
+const NEEDLE = '#FF3B2F';                       // Rosso ST, come in macchina
+let state = 'normal';
+
+// ── Soglie (le stesse dell'app: DashThresholds / PhoneThresholds) ───────────
+const T = {
+  pct:  v => v>=200?'bad': v>=100?'warn':'ok',
+  egt:  v => v>=550?'bad': v>=450?'warn':'ok',
+  dp:   v => v>=15?'bad': v>=8?'warn':'ok',
+  cool: v => v<70?'cold': v<80?'warn': v<=100?'ok':'bad',
+  oil:  v => v<=110?'ok': v<=125?'warn':'bad',
+  volt: (v,d) => d.rpm>400 ? ((v<12||v>15)?'bad': v<13.2?'warn':'ok') : (v<11.8?'bad': v<12.2?'warn':'ok'),
+  info: () => 'info'
+};
+const ZC   = {ok:'#35C97C', warn:'#FFB02E', bad:'#FF4D4D', cold:'#3D8BFF', info:'#3D8BFF', m:'#3A414C'};
+const VALC = {ok:'#F3F6FA', warn:'#FFB02E', bad:'#FF5A52', cold:'#7FB2FF', info:'#F3F6FA', m:'#6B7684'};
+const TINT = {ok:'rgba(53,201,124,.14)', warn:'rgba(255,176,46,.14)', bad:'rgba(255,77,77,.17)', m:'rgba(255,255,255,.03)'};
+
+const dec = (v,n) => v.toFixed(n).replace('.',',');
+const fmt = v => Math.round(v).toLocaleString('it-IT',{useGrouping:'always'});
+const G = {
+  soot:  {min:0,  max:320, unit:'%',   fmt:v=>Math.round(v), tone:T.pct,  zones:[[0,100,'ok'],[100,200,'warn'],[200,320,'bad']], big:{major:100, minor:20, labels:[0,100,200,300]}},
+  load:  {min:0,  max:320, unit:'%',   fmt:v=>Math.round(v), tone:T.pct,  zones:[[0,100,'ok'],[100,200,'warn'],[200,320,'bad']], big:{major:100, minor:20, labels:[0,100,200,300]}},
+  cool:  {min:40, max:130, maj:6, unit:'°C',  fmt:v=>Math.round(v), tone:T.cool, zones:[[40,70,'cold'],[70,80,'warn'],[80,100,'ok'],[100,130,'bad']]},
+  oil:   {min:40, max:140, maj:4, unit:'°C',  fmt:v=>Math.round(v), tone:T.oil,  zones:[[40,110,'ok'],[110,125,'warn'],[125,140,'bad']]},
+  boost: {min:0,  max:2,   maj:4, unit:'bar', fmt:v=>dec(v,2),       tone:T.info, zones:[[0,2,'info']]},
+  volt:  {min:10, max:16,  maj:6, unit:'V',   fmt:v=>dec(v,1),       tone:T.volt, zones:[[10,12,'bad'],[12,13.2,'warn'],[13.2,15,'ok'],[15,16,'bad']]}
+};
+
+// ── Disegno (griglia 128, come le bitmap di Android Auto) ──────────────────
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const P = (r,a)=>[64+r*Math.cos(a*Math.PI/180), 64+r*Math.sin(a*Math.PI/180)];
+function arc(r,a0,a1){ const [x0,y0]=P(r,a0),[x1,y1]=P(r,a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+const face = () => `<circle cx="64" cy="64" r="63" fill="url(#bz)"/><circle cx="64" cy="64" r="60" fill="#05070A"/><circle cx="64" cy="64" r="58.5" fill="url(#fc)"/>`;
+const tick = (a,major) => { const [x1,y1]=P(46.5,a), [x2,y2]=P(major?40:43.5,a);
+  return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major?'#E9EEF3':'#6F7B8A'}" stroke-width="${major?2:1}" stroke-linecap="round"/>`; };
+function pointer(a, color, base=29){
+  const [tx,ty]=P(55,a), [bx,by]=P(base,a), n=(a+90)*Math.PI/180, w=2.6;
+  return `<polygon points="${tx.toFixed(1)},${ty.toFixed(1)} ${(bx+w*Math.cos(n)).toFixed(1)},${(by+w*Math.sin(n)).toFixed(1)} ${(bx-w*Math.cos(n)).toFixed(1)},${(by-w*Math.sin(n)).toFixed(1)}" fill="${color}" stroke="#05070A" stroke-width=".8" stroke-linejoin="round"/>`;
+}
+
+function gauge(key, d, big){
+  const g = G[key], v = d[key], stale = !!d.stale, tone = stale ? 'm' : g.tone(v, d);
+  const ang = x => 135 + 270*(clamp(x,g.min,g.max)-g.min)/(g.max-g.min);
+  let s = face();
+  if(big) s += `<path d="M15.4 52.5A51.2 51.2 0 0 1 112.6 52.5Q64 42.2 15.4 52.5Z" fill="#fff" fill-opacity=".035"/>`;
+  g.zones.forEach(([a,b,z])=>{
+    const a0 = ang(a)+(a>g.min?1.2:0), a1 = ang(b)-(b<g.max?1.2:0);
+    s += `<path d="${arc(52,a0,a1)}" fill="none" stroke="${stale?ZC.m:ZC[z]}" stroke-width="5"/>`;
+  });
+  if(big && g.big){
+    const {major, minor, labels} = g.big;
+    for(let x=g.min; x<=g.max+1e-6; x+=minor) s += tick(ang(x), Math.abs(x/major-Math.round(x/major))<1e-6);
+    labels.forEach(x=>{ const [lx,ly]=P(33.5,ang(x));
+      s += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="7.6" fill="#B9C2CD" font-family="Roboto,sans-serif">${x}</text>`; });
+  } else {
+    for(let i=0;i<=g.maj*2;i++) s += tick(135 + 270*i/(g.maj*2), i%2===0);
+  }
+  // sui quadranti grandi la lancetta parte oltre i numeri della scala, così non li copre
+  s += pointer(ang(v), stale ? '#5B6472' : NEEDLE, big ? 37.5 : 29);
+  // sui grandi un valore a 3 cifre sfiorerebbe il "300" della scala
+  const txt = String(g.fmt(v)), fs = txt.length>=4 ? 27 : (big && txt.length===3) ? 29 : 33;
+  s += `<text x="64" y="76" text-anchor="middle" font-family="Roboto,sans-serif" font-weight="500" font-size="${fs}" fill="${VALC[tone]}" style="font-variant-numeric:tabular-nums">${txt}</text>`;
+  s += `<text x="64" y="${big?101:103}" text-anchor="middle" font-family="Roboto,sans-serif" font-size="${big?11:15}" letter-spacing="1" fill="#8D99A8">${g.unit}</text>`;
+  return `<svg viewBox="0 0 128 128">${s}</svg>`;
+}
+
+// Icone (griglia 24): spia FAP B e spie del quadro
+const SW = 'fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const ICON = {
+  dpf:    (c,sw=1.6)=>`<g fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="7.6" width="14.8" height="8.8" rx="1.3"/><path d="M1.4,12H4.6M19.4,12H22.6"/></g>
+      <g fill="${c}"><circle cx="8.3" cy="10.4" r="1"/><circle cx="12" cy="10.4" r="1"/><circle cx="15.7" cy="10.4" r="1"/><circle cx="8.3" cy="13.6" r="1"/><circle cx="12" cy="13.6" r="1"/><circle cx="15.7" cy="13.6" r="1"/></g>`,
+  engine: c=>`<g ${SW} stroke="${c}"><path d="M3 10.5h2V8h3.2l1.2-2h5.3l1.2 2H18v2.5h2.5v4.5H18v2.2H8.2L5.4 15.5V14H3z"/><path d="M10 10.5h5"/></g>`,
+  batt:   c=>`<g ${SW} stroke="${c}"><rect x="3" y="8" width="18" height="10" rx="1.6"/><path d="M7 8V5.8M17 8V5.8M7.4 13h3.2M9 11.4v3.2M14 13h3.4"/></g>`,
+  oil:    c=>`<g ${SW} stroke="${c}"><path d="M3 9.6l2.4.9 1.2-2.6h6.3l.9 2.1H16l4 3.6"/><path d="M6.2 10.5v6.2h9.4l1.8-3.4"/><path d="M20.4 15.2c1.1 1.3 1.2 2.4 0 3.2-1.1-.8-1.1-1.9 0-3.2z"/></g>`,
+  cool:   c=>`<g ${SW} stroke="${c}"><path d="M9 4.5v8.2a3.1 3.1 0 1 0 3.2 0V4.5a1.6 1.6 0 0 0-3.2 0z"/><path d="M15.5 7.5h4M15.5 11h4M15.5 14.5h4"/></g>`
+};
+
+/* Spia tonda: spenta = grigio scuro, accesa = colore + alone */
+function telltale(icon, tone){
+  const lit = tone==='warn' || tone==='bad', c = lit ? ZC[tone] : '#39424E';
+  return `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23.5" fill="url(#bz)"/><circle cx="24" cy="24" r="21.5" fill="#0B0F15"/>
+    ${lit?`<circle cx="24" cy="24" r="21.5" fill="${c}" fill-opacity=".13"/>`:''}
+    <g transform="translate(10 10) scale(1.17)" ${lit?'filter="url(#gl)"':''}>${ICON[icon](c)}</g></svg>`;
+}
+
+/* Spia rigenerazione (come la tessera "Rigenerazione" in macchina) */
+function regenBadge(tone){
+  const c = ZC[tone==='m' ? 'm' : tone];
+  let s = face() + `<circle cx="64" cy="64" r="52" fill="none" stroke="${tone==='m'?'#3A414C':c}" stroke-width="5"/>`;
+  for(let i=0;i<24;i++){ const a=i*15, [x1,y1]=P(46.5,a),[x2,y2]=P(43.5,a);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#4A5563" stroke-width="1" stroke-linecap="round"/>`; }
+  s += `<g transform="translate(36.4 36.4) scale(2.3)">${ICON.dpf(tone==='m'?'#5B6472':c,1.45)}</g>`;
+  return `<svg viewBox="0 0 128 128">${s}</svg>`;
+}
+
+/* DPF in sezione con barre a segmenti (10 = 100 %, cioè rigenerazione) */
+function dpfSVG(d){
+  const stale = !!d.stale, running = !stale && d.rpm>400;
+  const eg = T.egt(d.egtIn), hot = stale ? '#4A5563' : eg==='bad' ? '#FF6A3D' : eg==='warn' ? '#FFB02E' : '#7C8998';
+  const seg = (y, v) => { const tone = stale ? 'm' : T.pct(v), n = v>0 ? Math.max(1, Math.round(clamp(v/100,0,1)*10)) : 0;
+    let s=''; for(let i=0;i<10;i++){ const x = 146 + i*8.3;
+      s += `<rect x="${x.toFixed(1)}" y="${y}" width="7.3" height="14" rx="1.6" fill="${i<n ? (stale?'#4A5563':ZC[tone]) : '#1C232D'}"/>`; }
+    return s; };
+  const sensor = (x, v) => `<circle cx="${x}" cy="50" r="6.5" fill="#0C1015" stroke="${stale?'#4A5563':ZC[T.egt(v)]}" stroke-width="2"/>`;
+  const glow = !stale && d.regen==='ACTIVE' ? 'style="filter:drop-shadow(0 0 7px rgba(255,90,60,.75))"' : '';
+  return `<svg viewBox="0 0 340 98" class="${running?'running':''}">
+    <path d="M14 50 H96 M244 50 H326" stroke="#2B333E" stroke-width="8" stroke-linecap="round"/>
+    <path class="flow" d="M14 50 H96 M244 50 H326" stroke="${hot}" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 10" fill="none" style="animation-duration:${clamp(2.4-d.rpm/1800,.45,2.4)}s"/>
+    <text x="52" y="32" text-anchor="middle" font-size="9" letter-spacing="1.4" fill="#8D99A8" font-weight="500">EGT IN</text>
+    <text x="288" y="32" text-anchor="middle" font-size="9" letter-spacing="1.4" fill="#8D99A8" font-weight="500">EGT OUT</text>
+    ${sensor(52, d.egtIn)}${sensor(288, d.egtOut)}
+    <g ${glow}><rect x="96" y="18" width="148" height="64" rx="22" fill="url(#canq)" stroke="#8793A1" stroke-width="1.3"/>
+      <rect x="104" y="26" width="132" height="48" rx="15" fill="#090C10"/></g>
+    <text x="113" y="44" font-size="9" letter-spacing="1.3" fill="#B9C2CD" font-weight="700">SOOT</text>
+    <text x="113" y="65" font-size="9" letter-spacing="1.3" fill="#B9C2CD" font-weight="700">LOAD</text>
+    ${seg(33, d.soot)}${seg(54, d.load)}
+    <text x="170" y="96" text-anchor="middle" font-size="8.5" letter-spacing="1.2" fill="#66727F" font-weight="500">BARRA PIENA = 100 % → RIGENERAZIONE</text>
+  </svg>`;
+}
+
+const NAV = {
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  act:   '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  grid:  '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
+};
+const svg24 = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+
+const REGEN = {
+  INACTIVE:  {tone:'ok',   t:'Inattiva',               s:'Puoi spegnere il motore'},
+  WARNING:   {tone:'warn', t:'Possibile rigenerazione', s:'Non spegnere il motore'},
+  ACTIVE:    {tone:'bad',  t:'Rigenerazione in corso',  s:'Non spegnere il motore'},
+  COMPLETED: {tone:'ok',   t:'Completata',             s:'Puoi spegnere il motore'}
+};
+
+function phone(d, variant){
+  const stale = !!d.stale, running = !stale && d.rpm>400;
+  const r = stale ? {tone:'m', t:'Dongle offline', s:'Ultimo stato: inattiva, 2 min fa'} : REGEN[d.regen];
+  const ground = stale ? '#5B6472' : ZC[r.tone];
+  const hint = stale ? 'dati fermi' : !running ? 'motore spento' : d.regen==='ACTIVE' ? 'combustione soot in corso' : 'flusso gas · '+fmt(d.rpm)+' giri';
+
+  // spie: spente se tutto è regolare, come sul quadro
+  const dpfT = stale ? '' : d.regen==='ACTIVE' ? 'bad' : (d.regen==='WARNING' || d.soot>=100) ? 'warn' : '';
+  const nz = t => (stale || t==='ok' || t==='cold' || t==='info') ? '' : t;
+  const tl = [['dpf','DPF',dpfT],['engine','Motore',''],['batt','Batt.',nz(T.volt(d.volt,d))],['oil','Olio',nz(T.oil(d.oil))],['cool','Acqua',T.cool(d.cool)==='bad'&&!stale?'bad':'']];
+  const tcap = stale ? 'Dati fermi · spie non aggiornate' : tl.every(x=>!x[2]) ? 'Nessuna spia accesa · tutto regolare' : 'Spie accese: '+tl.filter(x=>x[2]).map(x=>x[1]).join(', ');
+
+  const right = !stale && d.regen==='ACTIVE' ? `<div class="r num">04:12<small>durata</small></div>` : '';
+  const vc = (tone) => stale ? VALC.m : VALC[tone];
+  const rd = (lab,val,unit,tone)=>`<div><span class="cap">${lab}</span><b class="num" style="color:${tone==='ok'?'var(--t1)':vc(tone)}">${val}<small>${unit}</small></b></div>`;
+  const dpTone = stale ? 'm' : T.dp(d.dp);
+
+  const parts = {
+    filtro: `<div class="panel"><div class="ph"><span class="cap">Filtro antiparticolato</span><span class="hint">${stale?'dati di 2 min fa':'aggiornato 1 s fa'}</span></div>
+      <div class="dials">
+        <div class="dial">${gauge('soot', d, true)}<b>Soot</b><small>modello ECU</small></div>
+        <div class="dial">${gauge('load', d, true)}<b>Load</b><small>sensore pressione</small></div></div>
+      <div class="foot"><span>100 % = rigenerazione</span><span>320 % = sostituzione</span></div></div>`,
+    spie: `<div class="panel"><div class="tells">${tl.map(([i,l,t])=>`<div class="tl ${t}">${telltale(i,t)}${l}</div>`).join('')}</div><div class="tcap">${tcap}</div></div>`,
+    msg: `<div class="msg" style="--tint:${TINT[r.tone]}">${regenBadge(r.tone)}<div class="l"><span class="cap">Rigenerazione DPF</span>
+      <b style="${r.tone==='bad'?'color:#FF5A52':''}">${r.t}</b><span>${r.s}</span></div>${right}</div>`,
+    car: `<div class="carsec ${variant==='b'?'hero':''}">${variant==='a'?`<div class="ph"><span class="cap">Linea di scarico</span><span class="hint">${hint}</span></div>`:''}
+      <div class="carwrap" style="--g:${ground}"><div class="floor"></div><div class="ground"></div><img src="focus_side.png" alt="Ford Focus"></div></div>`,
+    dpf: `<div class="panel dpf"><div class="ph"><span class="cap">DPF · sezione</span><span class="dpv num" style="color:${dpTone==='ok'?'var(--blue2)':vc(dpTone)}">ΔP ${dec(d.dp,2)} kPa</span></div>
+      ${variant==='b'?`<div class="ph" style="padding-top:2px"><span class="hint">${hint}</span></div>`:''}
+      ${dpfSVG(d)}
+      <div class="dr">${rd('EGT in',fmt(d.egtIn),'°C',T.egt(d.egtIn))}${rd('Soot',Math.round(d.soot),'%',T.pct(d.soot))}${rd('Load',Math.round(d.load),'%',T.pct(d.load))}${rd('EGT out',fmt(d.egtOut),'°C',T.egt(d.egtOut))}</div>
+      <div class="nextreg"><span>Prossima rigenerazione stimata</span><b class="num">${d.regen==='ACTIVE'&&!stale?'in corso':'~'+fmt(d.next)+' km'}</b></div></div>`,
+    motore: `<div class="panel"><div class="ph"><span class="cap">Motore</span><span class="hint">OBD2 live</span></div>
+      <div class="minis">${[['cool','Acqua'],['oil','Olio'],['boost','Boost'],['volt','Batteria']].map(([k,l])=>`<div class="mini">${gauge(k,d,false)}<b>${l}</b></div>`).join('')}</div></div>`,
+    kv: `<div class="panel kv">
+      <div class="row"><span class="k">Odometro ECU</span><span class="v num">${fmt(d.odo)} km</span></div>
+      <div class="row"><span class="k">Dall'ultimo cambio olio</span><span class="v num">${fmt(d.oilkm)} km</span></div>
+      <div class="row"><span class="k">Pressione rail</span><span class="v num">${fmt(d.rail)} bar</span></div></div>`
+  };
+  const order = variant==='a' ? ['filtro','spie','msg','car','dpf','motore','kv'] : ['car','msg','filtro','spie','dpf','motore','kv'];
+
+  return `<div class="phone">
+    <div class="sbar"><span>09:41</span><span class="r">5G <span class="batt"><i></i></span></span></div>
+    <div class="hrow"><div class="veh"><b>Focus</b> 1.5 TDCi · EDC17C70</div>
+      <div class="hact"><div class="conn ${d.link==='off'?'off':''}"><i></i>${d.link==='off'?'Offline':'Connesso'}</div><div class="ibtn">${svg24(NAV.grid)}</div></div></div>
+    <h2 class="tt">Cruscotto</h2><div class="hline"></div>
+    ${stale?`<div class="banner">${svg24(NAV.alert)}<span>Dongle non raggiungibile · dati di 2 min fa</span><b>Riprova</b></div>`:''}
+    <div class="content ${stale?'stale':''}">${order.map(k=>parts[k]).join('')}</div>
+    <div class="nav"><div class="on">${svg24(NAV.gauge)}Cruscotto</div><div>${svg24(NAV.act)}Diagnosi</div><div>${svg24(NAV.clock)}Storico</div><div>${svg24(NAV.wrench)}Servizi</div></div>
+  </div>`;
+}
+
+function render(){
+  const d = STATES[state];
+  document.getElementById('phA').innerHTML = phone(d, 'a');
+  document.getElementById('phB').innerHTML = phone(d, 'b');
+}
+document.querySelectorAll('.opts').forEach(g=>g.addEventListener('click',e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  g.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  state = b.dataset.v; render();
+}));
+render();
+</script>
+</body>
+</html>

@@ -15,9 +15,9 @@ import android.view.View
 import com.example.fordfocusdpfscan.car.Tone
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// DpfSectionView.kt — v6 "DPF · sezione" (dpfSVG in the prototype), drawn on a
+// DpfSectionView.kt — "DPF · sezione" (dpfSVG in preview/phone_v7.html), drawn on a
 // 340 × 104 design grid: inlet / outlet pipes with the EGT sensors, the DPF
-// canister with two bars (Soot, Load) that fill up to 100 % = regeneration,
+// canister with two segmented bars (Soot, Load) that fill up to 100 % = regeneration,
 // and the gas flow dashes that move ONLY while the engine is running
 // (RPM above 400 from the ECU), faster at higher RPM.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -51,10 +51,11 @@ class DpfSectionView @JvmOverloads constructor(
     ) {
         sootFrac = if (soot < 0f) 0f else (soot / 100f).coerceIn(0f, 1f)
         loadFrac = if (load < 0f) 0f else (load / 100f).coerceIn(0f, 1f)
-        sootColor = V6.color(sootTone)
-        loadColor = V6.color(loadTone)
-        egtInColor = if (egtInTone == Tone.MUTED) V6.LINE2 else V6.color(egtInTone)
-        egtOutColor = if (egtOutTone == Tone.MUTED) V6.LINE2 else V6.color(egtOutTone)
+        // Stale data: lit segments and sensor rings turn grey, like the dials
+        sootColor = if (stale) STALE_SEG else V6.color(sootTone)
+        loadColor = if (stale) STALE_SEG else V6.color(loadTone)
+        egtInColor = if (stale || egtInTone == Tone.MUTED) V6.LINE2 else V6.color(egtInTone)
+        egtOutColor = if (stale || egtOutTone == Tone.MUTED) V6.LINE2 else V6.color(egtOutTone)
         flowColor = when (PhoneThresholds.egt(egtIn)) {
             Tone.BAD -> 0xFFFF6A3D.toInt()
             Tone.WARN -> V6.WARN
@@ -142,7 +143,7 @@ class DpfSectionView @JvmOverloads constructor(
         p.color = 0xFF090C10.toInt()
         canvas.drawRoundRect(canInner, 15f, 15f, p)
 
-        // Bars: tracks then fills (full = 100 %)
+        // Segmented bars like a cluster bar graph: 10 segments = 100 % = regeneration
         drawBar(canvas, trackSoot, sootFrac, sootColor)
         drawBar(canvas, trackLoad, loadFrac, loadColor)
         text.textAlign = Paint.Align.LEFT
@@ -150,11 +151,6 @@ class DpfSectionView @JvmOverloads constructor(
         text.color = 0xFFB9C2CD.toInt()
         canvas.drawText("SOOT", 112f, 47f, text)
         canvas.drawText("LOAD", 112f, 68f, text)
-
-        // 100 % line
-        st.strokeWidth = 1.2f
-        st.color = 0x8CEEF2F6.toInt()
-        canvas.drawLine(230.5f, 31f, 230.5f, 77f, st)
 
         // Caption
         text.textAlign = Paint.Align.CENTER
@@ -168,21 +164,22 @@ class DpfSectionView @JvmOverloads constructor(
         if (running) postInvalidateDelayed(33L)   // ~30 fps while the engine runs
     }
 
+    /** [SEGMENTS] segments across the track; any value above 0 lights at least one. */
     private fun drawBar(canvas: Canvas, track: RectF, frac: Float, color: Int) {
-        p.color = 0xFF1E2631.toInt()
-        canvas.drawRoundRect(track, 3f, 3f, p)
-        st.strokeWidth = 0.8f
-        st.color = V6.LINE2
-        canvas.drawRoundRect(track, 3f, 3f, st)
-        if (frac > 0f) {
-            bar.set(track.left, track.top, track.left + track.width() * frac, track.bottom)
-            p.color = color
-            canvas.drawRoundRect(bar, 3f, 3f, p)
+        val lit = if (frac <= 0f) 0 else maxOf(1, Math.round(frac * SEGMENTS))
+        val step = track.width() / SEGMENTS
+        for (i in 0 until SEGMENTS) {
+            val x = track.left + i * step
+            bar.set(x, track.top, x + step - 1f, track.bottom)
+            p.color = if (i < lit) color else 0xFF1C232D.toInt()
+            canvas.drawRoundRect(bar, 1.6f, 1.6f, p)
         }
     }
 
     companion object {
         private const val W = 340f
         private const val H = 104f
+        private const val SEGMENTS = 10
+        private const val STALE_SEG = 0xFF4A5563.toInt()
     }
 }

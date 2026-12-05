@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Android Auto v7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#18191b; --panel:#222326; --line:#33353a; --tx:#e9eaec; --tx2:#a7abb2; --tx3:#6f737a;
+  --ford:#1F5FBF; --ok:#35C97C; --warn:#FFB02E; --bad:#FF4D4D;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--canvas)}
+body{color:var(--tx);font-family:Roboto,"Segoe UI",system-ui,sans-serif;padding:28px 16px 60px}
+.wrap{max-width:1680px;margin:0 auto}
+h1{font-size:22px;font-weight:500;letter-spacing:.2px}
+.sub{color:var(--tx2);font-size:13.5px;margin-top:4px}
+.bar{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;margin:20px 0 26px}
+.seg{display:flex;align-items:center;gap:10px}
+.seg>span{font-size:12px;color:var(--tx3);text-transform:uppercase;letter-spacing:1.2px}
+.seg .opts{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{background:none;border:0;color:var(--tx2);font:500 13px Roboto,sans-serif;padding:7px 14px;border-radius:6px;cursor:pointer}
+.seg button.on{background:#3a3d43;color:#fff}
+.frames{display:grid;grid-template-columns:1fr;gap:34px}
+@media (min-width:1400px){.frames{grid-template-columns:1fr 1fr}}
+.fname{font-size:12px;color:var(--tx3);margin-bottom:8px;display:flex;gap:10px}
+.fname b{color:var(--tx2);font-weight:500}
+.bezel{background:#050608;border-radius:18px;padding:14px;box-shadow:0 0 0 1px #2a2c30 inset}
+.fit{width:100%;aspect-ratio:800/480;position:relative;overflow:hidden;border-radius:6px}
+.screen{position:absolute;left:0;top:0;width:800px;height:480px;transform-origin:0 0;background:#000;overflow:hidden}
+
+/* ── Android Auto host (approssimazione del tema Coolwalk) ───────────── */
+.screen{--card:#DCE2EA;--t1:#1B1C1F;--t2:#45484f;--btn:#C6CED9;--ico:#1B1C1F;
+  --cg:#18803A;--cy:#A35F00;--cr:#C5221F;--cb:#1A63D8;--cm:#6B7079}
+.night .screen{--card:#232427;--t1:#E8EAED;--t2:#B4B8BF;--btn:#3A3C40;--ico:#E8EAED;
+  --cg:#81C995;--cy:#FDD663;--cr:#F28B82;--cb:#8AB4F8;--cm:#8E929A}
+.card{position:absolute;left:8px;right:8px;top:8px;bottom:72px;background:var(--card);border-radius:22px;overflow:hidden;color:var(--t1)}
+.hd{height:68px;display:flex;align-items:center;padding:0 14px 0 16px;gap:14px}
+.appic{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.appic i{width:34px;height:34px;border-radius:50%;background:var(--ford);display:grid;place-items:center}
+.appic svg{width:21px;height:21px}
+.back{width:44px;height:44px;display:grid;place-items:center}
+.back svg{width:26px;height:26px;stroke:var(--ico);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.htitle{flex:1;font-size:24px;font-weight:500;letter-spacing:.1px}
+.hact{display:flex;gap:10px}
+.hbtn{width:52px;height:52px;border-radius:50%;background:var(--btn);display:grid;place-items:center}
+.hbtn svg{width:26px;height:26px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.body{position:absolute;left:0;right:0;top:68px;bottom:0;display:flex}
+.rows{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:0 8px 14px 18px}
+.row{display:flex;align-items:center;gap:16px;padding:12px 4px}
+.row .ri{flex:none;width:44px;height:44px}
+.row b{display:block;font-size:22px;font-weight:500;line-height:1.25}
+.row span{display:block;font-size:19px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imgcol{width:272px;flex:none;display:flex;align-items:center;justify-content:center;padding:0 14px 14px 4px}
+.carbox{width:248px;height:248px;display:flex;align-items:center;justify-content:center;position:relative}
+.carbox img{width:244px;display:block;position:relative}
+.carbox .ground{position:absolute;left:10px;right:10px;height:3px;border-radius:2px}
+.grid{position:absolute;left:0;right:0;top:68px;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;padding:2px 22px 12px}
+.gi{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gi svg{width:74px;height:74px;display:block}
+.gi b{font-size:19px;font-weight:500;margin-top:7px;white-space:nowrap}
+.rail{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 26px}
+.rail .l,.rail .r{width:160px;display:flex;align-items:center;gap:22px}
+.rail .r{justify-content:flex-end;gap:10px;color:#e8eaed;font-size:20px;font-weight:500}
+.rail svg{width:30px;height:30px;stroke:#e8eaed;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail .apps{display:flex;gap:14px}
+.rail .apps i{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 2px #fff inset}
+.rail .apps svg{width:24px;height:24px;stroke:#fff;stroke-width:2}
+
+/* ── Sezioni sotto ────────────────────────────────────────────────────── */
+h2{font-size:15px;font-weight:500;margin:44px 0 6px;letter-spacing:.2px}
+.h2sub{font-size:13px;color:var(--tx2);margin-bottom:14px;max-width:900px;line-height:1.5}
+.strips{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:1200px){.strips{grid-template-columns:1fr 1fr}}
+.strip{border-radius:14px;padding:18px 10px 14px;display:grid;grid-template-columns:repeat(4,1fr);row-gap:16px}
+.strip.light{background:#DCE2EA;color:#1B1C1F}
+.strip.dark{background:#232427;color:#E8EAED}
+.strip .gi svg{width:128px;height:128px}
+.strip .gi b{font-size:15px;margin-top:6px}
+.strip .gi small{font-size:11px;opacity:.6;margin-top:1px}
+.legend{display:flex;flex-wrap:wrap;gap:22px;margin-top:16px}
+.legend .it{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--tx2)}
+.legend .hbtn{width:44px;height:44px;background:#3A3C40}
+.legend .hbtn svg{width:22px;height:22px}
+.notes{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:1000px){.notes{grid-template-columns:1fr 1fr}}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.5px;color:var(--tx2);line-height:1.55}
+.note b{display:block;color:var(--tx);font-size:14px;font-weight:500;margin-bottom:4px}
+.note.chk{border-left:3px solid var(--warn)}
+.strip.fapcmp{grid-template-columns:repeat(3,1fr);padding:18px 10px 16px}
+.fopt{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.fopt .fl{font-size:14px;font-weight:500}
+.fopt .ft{display:flex;gap:10px}
+.fopt .ft svg{width:104px;height:104px;display:block}
+.fopt .fb{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75}
+.fopt .fb svg{width:36px;height:36px}
+</style>
+</head>
+<body>
+<!-- Gradienti condivisi dai quadranti -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="bz" x1=".15" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#6A7480"/><stop offset=".45" stop-color="#1D232B"/><stop offset="1" stop-color="#090C10"/>
+    </linearGradient>
+    <radialGradient id="fc" cx=".5" cy=".38" r=".75">
+      <stop offset="0" stop-color="#222B39"/><stop offset=".7" stop-color="#0E131A"/><stop offset="1" stop-color="#07090D"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <h1>Android Auto v7 · Focus 1.5 TDCi</h1>
+  <div class="sub">Proposta per il Sync 3 (schermo 800 × 480), tema scuro. Le due pagine sono in scala reale, i quadranti sono disegnati come li disegnerebbe l'app. Lancetta Rosso ST.</div>
+
+  <div class="bar">
+    <div class="seg"><span>Situazione</span><div class="opts" data-k="state">
+      <button data-v="normal" class="on">Normale</button><button data-v="regen">Rigenerazione</button><button data-v="offline">Dongle offline</button></div></div>
+  </div>
+
+  <div class="frames" id="frames">
+    <div>
+      <div class="fname"><b>1 · Auto</b> schermata iniziale</div>
+      <div class="bezel"><div class="fit"><div class="screen" id="scrAuto"></div></div></div>
+    </div>
+    <div>
+      <div class="fname"><b>2 · Valori</b> si apre con l'icona del quadrante in alto a destra</div>
+      <div class="bezel"><div class="fit"><div class="screen" id="scrVals"></div></div></div>
+    </div>
+  </div>
+
+  <h2>Indicatori da vicino</h2>
+  <div class="h2sub">Quadrante con lunetta e fondo scuro come il quadro della Focus, zone colorate sul bordo, lancetta corta che scorre sulla scala e valore grande al centro. In macchina l'host li mostra piccoli (circa 64 px nella tua foto): per questo il numero è grande e i dettagli sono pochi.</div>
+  <div class="strips">
+    <div class="strip dark" id="stripDark"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+
+
+  <h2>Cosa cambia</h2>
+  <div class="notes">
+    <div class="note"><b>Ricollega in alto a destra, su tutte e due le pagine</b>Solo icona, colorata come lo stato del dongle: verde collegato, ambra in ricerca, rosso offline. Così la riga "Connessione" non serve più e il grande pulsante in basso sparisce.</div>
+    <div class="note"><b>Niente più schede Auto / Valori</b>Android Auto non permette icone in alto a destra dentro le schede. Diventano due schermate: da Auto si apre Valori con l'icona del quadrante, da Valori si torna indietro con la freccia. Il tasto Ricollega resta in alto a destra in entrambe.</div>
+    <div class="note"><b>Auto: tutto visibile senza scroll</b>3 righe invece di 4 (Rigenerazione, Filtro DPF con ΔP, Temperature con EGT in e out), ognuna con la sua spia a sinistra. La Focus non ha più riquadro: è disegnata direttamente sul fondo scuro, a metà colonna, con la linea del suolo nel colore della rigenerazione.</div>
+    <div class="note"><b>Valori: 8 indicatori su due file</b>Sopra il filtro: Soot, Load, Rigenerazione, ΔP. Sotto le temperature: EGT ingresso, EGT uscita (nuovo), Refrigerante, Olio (nuovo). Stesse soglie del telefono.</div>
+    <div class="note chk"><b>Tema scuro in macchina</b>Il colore di fondo delle pagine lo decide Android Auto, non l'app: oggi sul Sync 3 è chiaro anche di notte. Sul telefono, nelle impostazioni di Android Auto, metti Tema su Scuro (nelle versioni più vecchie è in Impostazioni sviluppatore, alla voce giorno/notte: Notte).</div>
+    <div class="note chk"><b>Da confermare in macchina</b>Lo spazio verticale delle 3 righe, la centratura dell'immagine e la dimensione dei quadranti dipendono dall'host del Sync 3. Il codice è verificato sulla libreria, ma la resa finale si vede solo sullo schermo vero.</div>
+    <div class="note"><b>Se ti piace</b>Lo stesso quadrante (lunetta, lancetta corta, numero al centro) può sostituire i mini quadranti Acqua, Olio, Boost e Batteria del Cruscotto sul telefono.</div>
+  </div>
+</div>
+
+<script>
+// ── Dati delle tre situazioni ──────────────────────────────────────────────
+const STATES = {
+  normal:  {link:'on',  regen:'off', soot:83,  load:1,   dp:0.4, egtIn:158, egtOut:140, cool:76, oil:71},
+  regen:   {link:'on',  regen:'on',  soot:112, load:104, dp:6.8, egtIn:612, egtOut:655, cool:89, oil:96},
+  offline: {link:'off', regen:null,  soot:null,load:null,dp:null,egtIn:null,egtOut:null,cool:null,oil:null}
+};
+const ACCENT = {red:'#FF3B2F'};               // lancetta: Rosso ST (scelta del 5 dic)
+const opt = {state:'normal', theme:'night', accent:'red', fap:'b'};   // FAP: spia B (scelta del 5 dic)
+
+// ── Soglie (le stesse di DashThresholds) ───────────────────────────────────
+const T = {
+  pct:  v => v==null?'m': v>=200?'bad': v>=100?'warn':'ok',
+  egt:  v => v==null?'m': v>=550?'bad': v>=450?'warn':'ok',
+  dp:   v => v==null?'m': v>=15?'bad': v>=8?'warn':'ok',
+  cool: v => v==null?'m': v<70?'cold': v<80?'warn': v<=100?'ok':'bad',
+  oil:  v => v==null?'m': v<=110?'ok': v<=125?'warn':'bad',
+  regen:s => s==null?'m': s==='on'?'bad':'ok'
+};
+const ZC = {ok:'#35C97C', warn:'#FFB02E', bad:'#FF4D4D', cold:'#3D8BFF', m:'#5B6472'};
+const VALC = {ok:'#F3F6FA', cold:'#7FB2FF', warn:'#FFB02E', bad:'#FF5A52', m:'#7C8794'};
+
+const GAUGES = {
+  soot:  {t:'Soot',          min:0,  max:320, maj:8, unit:'%',   fmt:v=>Math.round(v), tone:T.pct,  zones:[[0,100,'ok'],[100,200,'warn'],[200,320,'bad']]},
+  load:  {t:'Load',          min:0,  max:320, maj:8, unit:'%',   fmt:v=>Math.round(v), tone:T.pct,  zones:[[0,100,'ok'],[100,200,'warn'],[200,320,'bad']]},
+  dp:    {t:'ΔP filtro',     min:0,  max:20,  maj:4, unit:'kPa', fmt:v=>v.toFixed(1).replace('.',','), tone:T.dp, zones:[[0,8,'ok'],[8,15,'warn'],[15,20,'bad']]},
+  egtIn: {t:'EGT ingresso',  min:0,  max:700, maj:7, unit:'°C',  fmt:v=>Math.round(v), tone:T.egt,  zones:[[0,450,'ok'],[450,550,'warn'],[550,700,'bad']]},
+  egtOut:{t:'EGT uscita',    min:0,  max:700, maj:7, unit:'°C',  fmt:v=>Math.round(v), tone:T.egt,  zones:[[0,450,'ok'],[450,550,'warn'],[550,700,'bad']]},
+  cool:  {t:'Refrigerante',  min:40, max:130, maj:6, unit:'°C',  fmt:v=>Math.round(v), tone:T.cool, zones:[[40,70,'cold'],[70,80,'warn'],[80,100,'ok'],[100,130,'bad']]},
+  oil:   {t:'Olio',          min:40, max:140, maj:4, unit:'°C',  fmt:v=>Math.round(v), tone:T.oil,  zones:[[40,110,'ok'],[110,125,'warn'],[125,140,'bad']]}
+};
+const ORDER = ['soot','load','regen','dp','egtIn','egtOut','cool','oil'];
+
+// ── Disegno ────────────────────────────────────────────────────────────────
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const P = (r,a)=>[64+r*Math.cos(a*Math.PI/180), 64+r*Math.sin(a*Math.PI/180)];
+function arc(r,a0,a1){ const [x0,y0]=P(r,a0),[x1,y1]=P(r,a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+const face = () => `<circle cx="64" cy="64" r="63" fill="url(#bz)"/><circle cx="64" cy="64" r="60" fill="#05070A"/><circle cx="64" cy="64" r="58.5" fill="url(#fc)"/>`;
+
+function gaugeSVG(key, v, accent){
+  const g = GAUGES[key], live = v!=null, tone = g.tone(v);
+  const ang = x => 135 + 270*(clamp(x,g.min,g.max)-g.min)/(g.max-g.min);
+  let s = face();
+  g.zones.forEach(([a,b,z])=>{
+    const a0 = ang(a)+(a>g.min?1.2:0), a1 = ang(b)-(b<g.max?1.2:0);
+    s += `<path d="${arc(52,a0,a1)}" fill="none" stroke="${live?ZC[z]:'#3A414C'}" stroke-width="5"/>`;
+  });
+  for(let i=0;i<=g.maj*2;i++){
+    const a = 135 + 270*i/(g.maj*2), major = i%2===0;
+    const [x1,y1]=P(46.5,a), [x2,y2]=P(major?40:43.5,a);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major?'#E9EEF3':'#6F7B8A'}" stroke-width="${major?2:1}" stroke-linecap="round"/>`;
+  }
+  if(live){
+    const a = ang(v);
+    const [tx,ty]=P(55,a), [bx,by]=P(29,a), n=a+90, w=2.6;
+    const [l1x,l1y]=[bx+w*Math.cos(n*Math.PI/180), by+w*Math.sin(n*Math.PI/180)];
+    const [l2x,l2y]=[bx-w*Math.cos(n*Math.PI/180), by-w*Math.sin(n*Math.PI/180)];
+    s += `<polygon points="${tx.toFixed(1)},${ty.toFixed(1)} ${l1x.toFixed(1)},${l1y.toFixed(1)} ${l2x.toFixed(1)},${l2y.toFixed(1)}" fill="${accent}" stroke="#05070A" stroke-width=".8" stroke-linejoin="round"/>`;
+  }
+  const txt = live ? g.fmt(v) : '--';
+  const fs = String(txt).length>=4 ? 27 : 33;
+  s += `<text x="64" y="76" text-anchor="middle" font-family="Roboto,sans-serif" font-weight="500" font-size="${fs}" fill="${VALC[tone]}" style="font-variant-numeric:tabular-nums">${txt}</text>`;
+  s += `<text x="64" y="101" text-anchor="middle" font-family="Roboto,sans-serif" font-size="11" letter-spacing="1" fill="#8D99A8">${g.unit}</text>`;
+  return `<svg viewBox="0 0 128 128">${s}</svg>`;
+}
+
+/* Icone FAP (griglia 24 × 24, centro 12,12)
+   A · Filtro: il filtro visto di lato, coni di entrata/uscita, tubi e celle interne.
+   B · Spia:   la spia FAP stile quadro (rettangolo a punti con i due tubi), senza fumo. */
+const FAP_ICON = {
+  a: (c,sw)=>`<g fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.6,12L7,8.2H17L19.4,12L17,15.8H7Z"/><path d="M1.4,12H4.6M19.4,12H22.6"/>
+      <path d="M9.6,9.9V14.1M12,9.9V14.1M14.4,9.9V14.1" stroke-width="${sw*0.8}"/></g>`,
+  b: (c,sw)=>`<g fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4.6" y="7.6" width="14.8" height="8.8" rx="1.3"/><path d="M1.4,12H4.6M19.4,12H22.6"/></g>
+      <g fill="${c}"><circle cx="8.3" cy="10.4" r="1"/><circle cx="12" cy="10.4" r="1"/><circle cx="15.7" cy="10.4" r="1"/>
+      <circle cx="8.3" cy="13.6" r="1"/><circle cx="12" cy="13.6" r="1"/><circle cx="15.7" cy="13.6" r="1"/></g>`
+};
+const fapIcon = (c,sw,v=opt.fap) => (FAP_ICON[v] || FAP_ICON.a)(c,sw);
+
+/* Stato della rigenerazione: state = 'off' | 'warn' | 'on' | null (offline) */
+function regenSVG(state, accent, v=opt.fap){
+  const tone = state==null ? 'm' : state==='on' ? 'bad' : state==='warn' ? 'warn' : 'ok';
+  const c = state==null ? '#5B6472' : ZC[tone];
+  let s = face();
+  if(v==='c'){
+    // C · Quadrante: tre settori (Inattiva, Possibile, In corso), lancetta sul settore attivo
+    [[0,1,'ok'],[1,2,'warn'],[2,3,'bad']].forEach(([a,b,z])=>{
+      const a0 = 135+90*a+(a?1.2:0), a1 = 135+90*b-(b<3?1.2:0);
+      s += `<path d="${arc(52,a0,a1)}" fill="none" stroke="${state==null?'#3A414C':ZC[z]}" stroke-width="5"/>`;
+    });
+    for(let i=0;i<=3;i++){ const a=135+90*i, [x1,y1]=P(46.5,a),[x2,y2]=P(40,a);
+      s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#E9EEF3" stroke-width="2" stroke-linecap="round"/>`; }
+    if(state!=null){
+      const a = 135 + 90*(state==='on'?2.5:state==='warn'?1.5:0.5);
+      const [tx,ty]=P(55,a), [bx,by]=P(29,a), n=(a+90)*Math.PI/180, w=2.6;
+      s += `<polygon points="${tx.toFixed(1)},${ty.toFixed(1)} ${(bx+w*Math.cos(n)).toFixed(1)},${(by+w*Math.sin(n)).toFixed(1)} ${(bx-w*Math.cos(n)).toFixed(1)},${(by-w*Math.sin(n)).toFixed(1)}" fill="${accent}" stroke="#05070A" stroke-width=".8" stroke-linejoin="round"/>`;
+    }
+    const word = state==null ? '--' : state==='on' ? 'ON' : state==='warn' ? 'POSS.' : 'OFF';
+    s += `<text x="64" y="75" text-anchor="middle" font-family="Roboto,sans-serif" font-weight="500" font-size="${word.length>3?22:30}" fill="${VALC[tone]}">${word}</text>`;
+    s += `<text x="64" y="101" text-anchor="middle" font-family="Roboto,sans-serif" font-size="11" letter-spacing="1" fill="#8D99A8">REGEN</text>`;
+  } else {
+    s += `<circle cx="64" cy="64" r="52" fill="none" stroke="${state==null?'#3A414C':c}" stroke-width="5"/>`;
+    for(let i=0;i<24;i++){ const a=i*15, [x1,y1]=P(46.5,a),[x2,y2]=P(43.5,a);
+      s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#4A5563" stroke-width="1" stroke-linecap="round"/>`; }
+    s += `<g transform="translate(36.4 36.4) scale(2.3)">${fapIcon(c,1.45,v)}</g>`;
+  }
+  return `<svg viewBox="0 0 128 128">${s}</svg>`;
+}
+
+/* Spia tonda per le righe di "Auto" (bitmap 88 px dell'app, mostrata piccola dall'host) */
+function badge(inner, c){
+  return `<svg class="ri" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23.5" fill="url(#bz)"/><circle cx="24" cy="24" r="21.5" fill="#0B0F15"/>
+    <g transform="translate(10 10) scale(1.17)">${inner(c)}</g></svg>`;
+}
+const ICONS = {
+  dpf:   c => fapIcon(c,1.6, opt.fap==='c' ? 'a' : opt.fap),
+  gauge: c => `<g fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round"><path d="M3.34,19a10,10 0,1 1,17.32 0"/><path d="M12,14l4,-4"/></g>`,
+  temp:  c => `<g fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9,4.5v8.2a3.1,3.1 0 1,0 3.2,0V4.5a1.6,1.6 0 0,0 -3.2,0z"/><path d="M15.5,7.5h4M15.5,11h4M15.5,14.5h4"/></g>`
+};
+const svgIcon = (d,c) => `<svg viewBox="0 0 24 24" stroke="${c}">${d}</svg>`;
+const I_GAUGE = '<path d="M12,14l4,-4M3.34,19a10,10 0,1 1,17.32 0"/>';
+const I_REFRESH = '<path d="M3,12a9,9 0,0 1,9 -9a9.75,9.75 0,0 1,6.74 2.74L21,8M21,3v5h-5M21,12a9,9 0,0 1,-9 9a9.75,9.75 0,0 1,-6.74 -2.74L3,16M8,16H3v5"/>';
+const I_CAR = '<path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M19,17h2c0.6,0 1,-0.4 1,-1v-3c0,-0.9 -0.7,-1.7 -1.5,-1.9C18.7,10.6 16,10 16,10s-1.3,-1.4 -2.2,-2.3c-0.5,-0.4 -1.1,-0.7 -1.8,-0.7H5c-0.6,0 -1.1,0.4 -1.4,0.9l-1.4,2.9A3.7,3.7 0,0 0,2 12v4c0,0.6 0.4,1 1,1h2M5,17a2,2 0,1 0,4 0a2,2 0,1 0,-4 0M9,17h6M15,17a2,2 0,1 0,4 0a2,2 0,1 0,-4 0"/>';
+
+// colori del testo come li stampa l'host (CarColor standard)
+const HOSTC = {ok:'var(--cg)', warn:'var(--cy)', bad:'var(--cr)', cold:'var(--cb)', m:'var(--cm)'};
+const LINKC = {on:'var(--cg)', search:'var(--cy)', off:'var(--cr)'};
+
+function header(title, withValori, link, back){
+  const left = back
+    ? `<div class="back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></div>`
+    : `<div class="appic"><i><svg viewBox="0 0 24 24">${I_CAR}</svg></i></div>`;
+  const val = withValori ? `<div class="hbtn"><svg viewBox="0 0 24 24" stroke="var(--ico)">${I_GAUGE}</svg></div>` : '';
+  return `<div class="hd">${left}<div class="htitle">${title}</div><div class="hact">${val}
+    <div class="hbtn"><svg viewBox="0 0 24 24" stroke="${LINKC[link]}" stroke-width="2.2">${I_REFRESH}</svg></div></div></div>`;
+}
+
+function rail(){
+  return `<div class="rail">
+    <div class="l"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M10 3v18M10 12h11"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div>
+    <div class="apps">
+      <i style="background:#fff"><svg viewBox="0 0 24 24" style="stroke:#1a73e8"><path d="M12 21s-6-5.4-6-10a6 6 0 0 1 12 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></i>
+      <i style="background:#1DB954"><svg viewBox="0 0 24 24" style="stroke:#111"><path d="M6 9c4-1.2 8.5-.8 12 1.2M7 12.5c3.3-.9 7-.5 9.8 1.1M8 15.8c2.6-.6 5.4-.3 7.6.9"/></svg></i>
+      <i style="background:#25D366"><svg viewBox="0 0 24 24"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.4 19z"/></svg></i>
+      <i style="background:var(--ford)"><svg viewBox="0 0 24 24">${I_CAR.replace('stroke-width="1.9"','stroke-width="2"')}</svg></i>
+    </div>
+    <div class="r"><span style="font-size:15px;opacity:.8">5G</span>17:50</div></div>`;
+}
+
+function seg(parts){ return parts.map(([t,tone])=>`<em style="font-style:normal;color:${HOSTC[tone]}">${t}</em>`).join('<span style="display:inline;color:var(--t2)">  ·  </span>'); }
+const n0 = v => v==null?'--':Math.round(v);
+const n1 = v => v==null?'--':v.toFixed(1).replace('.',',');
+
+function renderAuto(d, accent){
+  const off = d.link==='off';
+  const rt = T.regen(d.regen);
+  const regenTxt = off ? [['Dongle offline, dati fermi','warn']]
+    : d.regen==='on' ? [['In corso, non spegnere!','bad']] : [['Inattiva, puoi spegnere','ok']];
+  const dpfTone = off ? 'm' : [T.pct(d.soot),T.pct(d.load),T.dp(d.dp)].includes('bad') ? 'bad' : [T.pct(d.soot),T.pct(d.load),T.dp(d.dp)].includes('warn') ? 'warn' : 'ok';
+  const tTones = [T.egt(d.egtIn),T.egt(d.egtOut),T.cool(d.cool)];
+  const tmpTone = off ? 'm' : tTones.includes('bad') ? 'bad' : tTones.includes('warn') ? 'warn' : 'ok';
+  const rows = [
+    {ic:'dpf',   c: off?ZC.warn:ZC[rt], t:'Rigenerazione', s: seg(regenTxt)},
+    {ic:'gauge', c: ZC[dpfTone], t:'Filtro DPF', s: seg([[`Soot ${n0(d.soot)} %`,T.pct(d.soot)],[`Load ${n0(d.load)} %`,T.pct(d.load)],[`ΔP ${n1(d.dp)} kPa`,T.dp(d.dp)]])},
+    {ic:'temp',  c: ZC[tmpTone], t:'Temperature', s: seg([[`EGT in ${n0(d.egtIn)}°`,T.egt(d.egtIn)],[`out ${n0(d.egtOut)}°`,T.egt(d.egtOut)],[`Motore ${n0(d.cool)}°`,T.cool(d.cool)]])}
+  ];
+  const ground = off ? '#5B6472' : ZC[rt];
+  return `<div class="card">${header('Focus 1.5 TDCi', true, d.link)}
+    <div class="body">
+      <div class="rows">${rows.map(r=>`<div class="row">${badge(ICONS[r.ic], r.c)}<div style="min-width:0"><b>${r.t}</b><span>${r.s}</span></div></div>`).join('')}</div>
+      <div class="imgcol"><div class="carbox">
+        <div class="ground" style="top:${(248 - 244/2.871)/2 + 0.9775*244/2.871 - 1.5}px;background:${ground};box-shadow:0 0 6px ${ground}"></div>
+        <img src="focus_side.png" alt="Ford Focus">
+      </div></div>
+    </div></div>${rail()}`;
+}
+
+function tilesHTML(d, accent, big){
+  return ORDER.map(k=>{
+    const svg = k==='regen' ? regenSVG(d.link==='off'?null:d.regen, accent) : gaugeSVG(k, d[k], accent);
+    const title = k==='regen' ? 'Rigenerazione' : GAUGES[k].t;
+    return `<div class="gi">${svg}<b>${title}</b>${big?`<small>${k==='egtOut'||k==='oil'?'nuovo':'&nbsp;'}</small>`:''}</div>`;
+  }).join('');
+}
+
+function renderVals(d, accent){
+  return `<div class="card">${header('Valori', false, d.link, true)}<div class="grid">${tilesHTML(d, accent)}</div></div>${rail()}`;
+}
+
+function legend(){
+  const it = (c,t)=>`<div class="it"><div class="hbtn"><svg viewBox="0 0 24 24" stroke="${c}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">${I_REFRESH}</svg></div>${t}</div>`;
+  return it('#81C995','Ricollega · dongle collegato') + it('#FDD663','Ricollega · ricerca in corso') + it('#F28B82','Ricollega · dongle offline');
+}
+
+function fapCompare(acc){
+  const opts = [['a','A · Filtro','filtro visto di lato'],['b','B · Spia','spia FAP del quadro'],['c','C · Quadrante','OFF, POSS., ON']];
+  return opts.map(([v,t,sub])=>`<div class="fopt"><div class="fl">${t}</div><div class="ft">${regenSVG('off',acc,v)}${regenSVG('on',acc,v)}</div>
+    <div class="fb">${badge(c=>fapIcon(c,1.6,v==='c'?'a':v), ZC.ok)}${v==='c'?'nella riga: icona A':sub}</div></div>`).join('');
+}
+
+function render(){
+  const d = STATES[opt.state], acc = ACCENT[opt.accent];
+  document.getElementById('frames').className = 'frames' + (opt.theme==='night' ? ' night' : '');
+  document.getElementById('scrAuto').innerHTML = renderAuto(d, acc);
+  document.getElementById('scrVals').innerHTML = renderVals(d, acc);
+  document.getElementById('stripDark').innerHTML = tilesHTML(d, acc, true);
+  document.getElementById('legend').innerHTML = legend();
+  fit();
+}
+function fit(){
+  document.querySelectorAll('.fit').forEach(f=>{ f.firstElementChild.style.transform = `scale(${f.clientWidth/800})`; });
+}
+document.querySelectorAll('.opts').forEach(g=>g.addEventListener('click',e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  g.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  opt[g.dataset.k] = b.dataset.v; render();
+}));
+addEventListener('resize', fit);
+render();
+</script>
+</body>
+</html>

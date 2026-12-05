@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android Auto "Ricollega" icon (Pane button + grid FAB), line style, 24 dp. -->
+<!-- Android Auto "Ricollega" action (top right of both screens, tinted with the link state), 24 dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

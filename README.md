@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versione-4.22-blue"/>
+  <img src="https://img.shields.io/badge/versione-4.23-blue"/>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20·%20target%2016-green"/>
   <img src="https://img.shields.io/badge/Kotlin-2.x-purple"/>
   <img src="https://img.shields.io/badge/Android%20Auto-✓-orange"/>
@@ -44,12 +44,13 @@
 - Pannello **Connessione dongle**: dongle in uso, stato, ultimo dato, ultimi eventi Bluetooth, Riprova / Riconnetti / Cambia dongle / Condividi log
 - Navigazione in basso: Cruscotto · Diagnosi · Storico · Servizi (anche con swipe)
 
-### 🔍 Cruscotto
-- Quadranti analogici **Soot** e **Load** (0–320 %, zone verde / ambra / rossa) con lancetta animata e autotest all'avvio
-- **Spie** stile quadro: spente se tutto è regolare, accese in ambra o rosso (DPF, batteria, olio, acqua)
-- Riquadro **rigenerazione**: Inattiva / Possibile / In corso / Completata, con cosa fare col motore, durata ed EGT
-- **Linea di scarico**: Focus vista di lato e sezione del DPF con barre Soot e Load, sensori EGT e flusso dei gas animato solo a motore acceso
-- Mini quadranti **Acqua**, **Olio**, **Boost**, **Batteria**; odometro, km dal cambio olio, pressione rail
+### 🔍 Cruscotto (stile v7 dalla 4.23, uguale ad Android Auto)
+- Quadranti **Soot** e **Load** (0–320 %, zone verde / ambra / rossa) con lunetta scura, lancetta corta **Rosso ST**, numero grande al centro e autotest all'avvio
+- **Spie tonde** stile quadro: spente se tutto è regolare, accese in ambra o rosso con un leggero alone (DPF, batteria, olio, acqua); la spia DPF è la stessa di Android Auto
+- Riquadro **rigenerazione** con la spia FAP tonda nel colore dello stato: Inattiva / Possibile / In corso / Completata, con cosa fare col motore, durata ed EGT
+- **La Focus in bella vista**, senza riquadro, sulla linea del suolo nel colore della rigenerazione (verde, ambra, rosso; grigio senza dati freschi)
+- **Sezione del DPF** con barre a segmenti Soot e Load, sensori EGT e flusso dei gas animato solo a motore acceso
+- Mini quadranti **Acqua**, **Olio**, **Boost**, **Batteria** in una riga; odometro, km dal cambio olio, pressione rail
 - Rilevamento regen **multi-segnale**: EGT ingresso ≥550 °C, **calo del soot** nel tempo, o esotermia del filtro (uscita ≫ ingresso)
 
 ### 📡 Diagnosi
@@ -94,14 +95,15 @@
 - Notifica silenziosa su connessione/disconnessione dongle
 - Notifica timer cooldown turbo post-regen
 
-### 🚗 Android Auto / Sync 3
-- Dashboard a due schede (Car App Library 1.7.0, Car API ≥ 6), si apre su **Auto**:
-  - **Auto**: immagine della Focus Mk3.5 con la linea del suolo nel colore dello stato regen, righe **Rigenerazione**, **Filtro DPF** (Soot · Load), **Temperature** (EGT in · EGT out · Motore), **Connessione**
-  - **Valori**: 6 indicatori ad anello (Soot, Load, Rigenerazione, EGT ingresso, ΔP filtro, Refrigerante)
+### 🚗 Android Auto / Sync 3 (dalla 4.23)
+- Pensata per il **tema scuro** di Android Auto (sul telefono: impostazioni di Android Auto, Tema → Scuro)
+- Due schermate (Car App Library 1.7.0, Car API ≥ 6), in alto a destra le icone **Valori** e **Ricollega**; Ricollega è colorata come lo stato del dongle (verde collegato, ambra in ricerca, rosso offline)
+  - **Auto**: 3 righe senza scroll, ognuna con la sua spia: **Rigenerazione**, **Filtro DPF** (Soot · Load · ΔP), **Temperature** (EGT in · out · Motore); la Focus Mk3.5 al centro della colonna, senza riquadro, con la linea del suolo nel colore dello stato regen
+  - **Valori**: 8 quadranti stile quadro Ford (lunetta, zone colorate, lancetta rossa ST, valore al centro): Soot, Load, Rigenerazione, ΔP filtro, EGT ingresso, EGT uscita, Refrigerante, Olio
 - Refrigerante: sotto 70 °C blu, 70–80 arancione, 80–100 verde, sopra 100 rosso
-- CarToast su ogni transizione di stato regen, tasto **Ricollega** per riconnettere il dongle
+- CarToast su ogni transizione di stato regen
 - Host Android Auto più vecchi (Car API < 6): resta la dashboard classica a 3 righe
-- Build debug senza dongle: dati simulati per il test sul Desktop Head Unit
+- Build debug senza dongle: dati simulati per il test sul Desktop Head Unit (icona Ricollega blu)
 
 ---
 
